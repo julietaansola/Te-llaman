@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { diaLocal, slugDesde, generarToken, calcularMetricas, ordenarCola, limpiarTexto, duracionLegible } from '../lib/reglas.ts'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { diaLocal, slugDesde, generarToken, calcularMetricas, ordenarCola, limpiarTexto, duracionLegible, turnoVencido, modoDeRegistro, codigosCoinciden, ipDesdeEncabezados, rutaDeAviso } from '../lib/reglas.ts'
 import type { TurnoPanel } from '../lib/types.ts'
 
 test('diaLocal usa la zona horaria de la sede', () => {
@@ -70,6 +73,58 @@ test('duracionLegible', () => {
 })
 
 import { generarClaveApi, hashClave, claveDesdeEncabezado } from '../lib/reglas.ts'
+
+test('un turno de ayer en espera no sigue vigente hoy', () => {
+  const hoy = diaLocal(new Date('2026-12-08T15:00:00Z'), 'America/Argentina/Buenos_Aires')
+  assert.equal(hoy, '2026-12-08')
+  assert.equal(turnoVencido('2026-12-07', hoy, 'esperando'), true)
+  assert.equal(turnoVencido('2026-12-07', hoy, 'llamado'), true)
+  assert.equal(turnoVencido(hoy, hoy, 'esperando'), false)
+  assert.equal(turnoVencido(hoy, hoy, 'llamado'), false)
+  assert.equal(turnoVencido('2026-12-07', hoy, 'atendido'), false)
+  assert.equal(turnoVencido('2026-12-07', hoy, 'cancelado'), false)
+  assert.equal(turnoVencido('2026-12-07', hoy, 'ausente'), false)
+})
+
+test('el alta se abre, se cierra o pide código', () => {
+  assert.equal(modoDeRegistro(undefined), 'abierto')
+  assert.equal(modoDeRegistro(''), 'abierto')
+  assert.equal(modoDeRegistro('   '), 'abierto')
+  assert.equal(modoDeRegistro('cerrado'), 'cerrado')
+  assert.equal(modoDeRegistro(' Cerrado '), 'cerrado')
+  assert.equal(modoDeRegistro('caps-5'), 'codigo')
+  assert.equal(codigosCoinciden('caps-5', 'caps-5'), true)
+  assert.equal(codigosCoinciden('caps-5', 'caps-6'), false)
+  assert.equal(codigosCoinciden('caps-5', 'caps-5 '), false)
+  assert.equal(codigosCoinciden('abc', 'abcd'), false)
+  assert.equal(codigosCoinciden('', ''), false)
+})
+
+test('la IP es la última que agrega el proxy, no la que manda el cliente', () => {
+  assert.equal(ipDesdeEncabezados('8.8.8.8, 190.10.20.30', null), '190.10.20.30')
+  assert.equal(ipDesdeEncabezados(' 9.9.9.9 , 3.3.3.3 ', '1.2.3.4'), '3.3.3.3')
+  assert.equal(ipDesdeEncabezados('no-soy-ip, 10.1.2.3', '1.2.3.4'), '10.1.2.3')
+  assert.equal(ipDesdeEncabezados(null, '10.0.0.5'), '10.0.0.5')
+  assert.equal(ipDesdeEncabezados('999.1.1.1, hola', null), 'desconocida')
+  assert.equal(ipDesdeEncabezados('1.1.1.1, 2001:db8::1', null), '2001:db8::1')
+  assert.equal(ipDesdeEncabezados('', ''), 'desconocida')
+})
+
+test('el aviso push solo abre una ruta propia', () => {
+  assert.equal(rutaDeAviso('/t/abc'), '/t/abc')
+  assert.equal(rutaDeAviso('/t/abc?x=1'), '/t/abc?x=1')
+  assert.equal(rutaDeAviso('//evil.com'), '/')
+  assert.equal(rutaDeAviso('///evil.com'), '/')
+  assert.equal(rutaDeAviso('https://evil.com/t/abc'), '/')
+  assert.equal(rutaDeAviso(''), '/')
+  assert.equal(rutaDeAviso(null), '/')
+  const sw = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../public/sw.js'), 'utf8')
+  assert.match(sw, /function rutaDeAviso/)
+  assert.match(sw, /startsWith\('\/'\)/)
+  assert.match(sw, /startsWith\('\/\/'\)/)
+  assert.match(sw, /new URL\(rutaDeAviso\(/)
+  assert.doesNotMatch(sw, /new URL\(event\.notification\.data/)
+})
 
 test('claves de API: formato, hash estable y lectura del encabezado', async () => {
   const k = generarClaveApi()

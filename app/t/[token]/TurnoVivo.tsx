@@ -20,7 +20,7 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
   const [avisos, setAvisos] = useState<EstadoAvisos>('sin-activar')
   const [sonido, setSonido] = useState(false)
   const [parpadeo, setParpadeo] = useState(true)
-  const [alertaAbierta, setAlertaAbierta] = useState(inicial.estado === 'llamado' && !inicial.confirmado_at)
+  const [alertaAbierta, setAlertaAbierta] = useState(inicial.estado === 'llamado' && !inicial.confirmado_at && !inicial.vencido)
   const llamadosVistos = useRef(inicial.llamados)
   const audio = useRef<AudioContext | null>(null)
   const repetir = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -75,6 +75,7 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
       const nuevo = (await r.json()) as TurnoPublico
       setSinConexion(false)
       setTurno(nuevo)
+      if (nuevo.vencido) { detenerAviso(); setAlertaAbierta(false); return }
       if (nuevo.estado === 'llamado' && nuevo.llamados > llamadosVistos.current) {
         llamadosVistos.current = nuevo.llamados
         dispararAviso()
@@ -96,20 +97,20 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
   }, [consultar])
 
   // Si al abrir ya estaba llamado y sin confirmar, avisamos de entrada.
-  useEffect(() => { if (inicial.estado === 'llamado' && !inicial.confirmado_at) dispararAviso() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!inicial.vencido && inicial.estado === 'llamado' && !inicial.confirmado_at) dispararAviso() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- Pantalla encendida mientras espera (si el navegador lo permite) ----------
   useEffect(() => {
     const pedir = async () => {
       try {
         const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock
-        if (wl && document.visibilityState === 'visible' && (turno.estado === 'esperando' || turno.estado === 'llamado')) wakeLock.current = await wl.request('screen')
+        if (wl && document.visibilityState === 'visible' && !turno.vencido && (turno.estado === 'esperando' || turno.estado === 'llamado')) wakeLock.current = await wl.request('screen')
       } catch { /* sin permiso: no pasa nada */ }
     }
     pedir()
     document.addEventListener('visibilitychange', pedir)
     return () => { document.removeEventListener('visibilitychange', pedir); wakeLock.current?.release().catch(() => {}) }
-  }, [turno.estado])
+  }, [turno.estado, turno.vencido])
 
   // ---------- Activar avisos (push + sonido). Requiere un toque de la persona. ----------
   useEffect(() => {
@@ -154,6 +155,16 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
     if (!window.confirm('¿Seguro que te vas? Vas a perder tu número.')) return
     await fetch(`/api/turno/${token}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'cancelar' }) }).catch(() => {})
     consultar()
+  }
+
+  if (turno.vencido) {
+    return (
+      <div className="contenedor angosto">
+        <h1>Este número es de otro día</h1>
+        <p>Volvé a escanear el QR de la sala para sacar un número de hoy.</p>
+        <p><a className="boton" href={`/s/${turno.sede.slug}`}>Sacar un número de hoy</a></p>
+      </div>
+    )
   }
 
   // ---------- Vista ----------

@@ -1,5 +1,5 @@
 // Funciones puras (sin red ni base de datos), probadas en test/reglas.test.ts.
-import type { TurnoPanel } from './types'
+import type { Estado, TurnoPanel } from './types'
 
 /** Fecha local (YYYY-MM-DD) en la zona horaria de la sede: los números se reinician cada día. */
 export function diaLocal(fecha: Date, zona: string): string {
@@ -100,4 +100,76 @@ export async function hashClave(clave: string): Promise<string> {
 export function claveDesdeEncabezado(valor: string | null): string | null {
   const m = /^Bearer\s+(tl_[A-Za-z0-9_-]{40,60})\s*$/.exec(valor ?? '')
   return m ? m[1] : null
+}
+
+/** Un turno de otro día que sigue abierto no tiene que tapar el número de hoy. */
+export function turnoVencido(diaTurno: string, diaHoy: string, estado: Estado): boolean {
+  return diaTurno !== diaHoy && (estado === 'esperando' || estado === 'llamado')
+}
+
+export type ModoRegistro = 'abierto' | 'cerrado' | 'codigo'
+
+/** Vacío: el alta sigue abierta. "cerrado": no se crean cuentas. Cualquier otro texto es el código. */
+export function modoDeRegistro(valor: string | undefined): ModoRegistro {
+  const v = (valor ?? '').trim()
+  if (!v) return 'abierto'
+  if (v.toLowerCase() === 'cerrado') return 'cerrado'
+  return 'codigo'
+}
+
+/** Compara el código de alta sin cortar en el primer carácter distinto. */
+export function codigosCoinciden(configurado: string, ingresado: string): boolean {
+  const a = new TextEncoder().encode(configurado)
+  const b = new TextEncoder().encode(ingresado)
+  if (a.length === 0 || a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i]
+  return diff === 0
+}
+
+function esIpv4(s: string): boolean {
+  const partes = s.split('.')
+  return partes.length === 4 && partes.every((n) => /^\d{1,3}$/.test(n) && Number(n) <= 255)
+}
+
+function esIpv6(s: string): boolean {
+  return /^[0-9a-fA-F:]{2,64}$/.test(s) && (s.match(/:/g)?.length ?? 0) >= 2
+}
+
+/**
+ * IP del visitante. En X-Forwarded-For la última la agrega el proxy;
+ * las primeras las puede inventar el cliente para saltear el límite.
+ * Si no hay ninguna IP válida, devuelve "desconocida" y el límite por IP no se aplica.
+ */
+export function ipDesdeEncabezados(xff: string | null, realIp: string | null): string {
+  const deXff = (xff ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  for (let i = deXff.length - 1; i >= 0; i--) {
+    if (esIpv4(deXff[i]) || esIpv6(deXff[i])) return deXff[i]
+  }
+  const real = (realIp ?? '').trim()
+  if (esIpv4(real) || esIpv6(real)) return real
+  return 'desconocida'
+}
+
+/** Ruta del aviso push: solo un path del mismo sitio. "//otro" se iría afuera. */
+export function rutaDeAviso(url: unknown): string {
+  return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') ? url : '/'
+}
+
+export class ErrorDeCupo extends Error {
+  readonly codigo: 'limite_ip' | 'tope_dia'
+  constructor(codigo: 'limite_ip' | 'tope_dia') {
+    super(codigo)
+    this.name = 'ErrorDeCupo'
+    this.codigo = codigo
+  }
+}
+
+export function esErrorDeCupo(e: unknown): e is ErrorDeCupo {
+  return e instanceof Error && e.name === 'ErrorDeCupo' && (e as ErrorDeCupo).codigo !== undefined
+}
+
+export function mensajeDeCupo(codigo: 'limite_ip' | 'tope_dia'): string {
+  if (codigo === 'limite_ip') return 'Ya se sacaron varios números desde esta conexión. Esperá un rato y volvé a probar.'
+  return 'Esta sala llegó al máximo de números de hoy.'
 }
