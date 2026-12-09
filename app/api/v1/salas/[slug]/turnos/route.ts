@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { colaDeHoy, cuerpoJson, errorApi, sedeDeLaClave, turnoParaApi } from '@/lib/api'
 import { sacarTurno } from '@/lib/turnos'
-import { limpiarTexto } from '@/lib/reglas'
+import { esErrorDeCupo, limpiarTexto, mensajeDeCupo } from '@/lib/reglas'
 import { origenPublico } from '@/lib/origen'
 
 export const dynamic = 'force-dynamic'
@@ -33,6 +33,7 @@ export async function POST(req: Request, { params }: Ctx) {
     const { token, numero } = await sacarTurno(c.sede.id, limpiarTexto(body.alias, 40), body.aviso_visual === true)
     return NextResponse.json({ numero, enlace: `${await origenPublico()}/t/${token}` }, { status: 201 })
   } catch (e) {
+    if (esErrorDeCupo(e)) return errorApi(409, e.codigo, mensajeDeCupo(e.codigo))
     console.error(e)
     return errorApi(503, 'servidor', 'El servidor no pudo responder. Reintentá en unos segundos.')
   }

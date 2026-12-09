@@ -1,4 +1,9 @@
 // Service worker de Te llaman: muestra el aviso push aunque el celular esté bloqueado.
+// Igual que rutaDeAviso en lib/reglas.ts: solo un path propio. "//otro" es otro sitio.
+function rutaDeAviso(url) {
+  return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') ? url : '/'
+}
+
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 
@@ -14,7 +19,7 @@ self.addEventListener('push', (event) => {
       vibrate: [700, 250, 700, 250, 1200],
       icon: '/icon',
       badge: '/icon',
-      data: { url: aviso.url },
+      data: { url: rutaDeAviso(aviso.url) },
       lang: 'es-AR',
     })
     // Si la página está abierta, que consulte ya y muestre la pantalla de llamado.
@@ -25,7 +30,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = new URL(event.notification.data?.url || '/', self.location.origin).href
+  const url = new URL(rutaDeAviso(event.notification.data?.url), self.location.origin).href
   event.waitUntil((async () => {
     const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const abierta = ventanas.find((c) => c.url === url)

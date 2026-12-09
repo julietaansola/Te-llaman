@@ -34,6 +34,8 @@ export interface TurnoPublico {
   llamado_at: string | null
   confirmado_at: string | null
   delante: number
+  /** El día del turno ya pasó y seguía en espera o llamado: no bloquea el número de hoy. */
+  vencido: boolean
   sede: { nombre: string; slug: string }
 }
 

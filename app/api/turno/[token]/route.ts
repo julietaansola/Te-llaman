@@ -30,7 +30,9 @@ function suscripcionValida(sub: unknown): sub is { endpoint: string; keys: { p25
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   try {
     const { token } = await params
-    if (!(await turnoPorToken(token))) return NextResponse.json({ error: 'no_encontrado' }, { status: 404 })
+    const turno = await turnoPorToken(token)
+    if (!turno) return NextResponse.json({ error: 'no_encontrado' }, { status: 404 })
+    if (turno.vencido) return NextResponse.json({ error: 'vencido' }, { status: 409 })
     const body = (await req.json().catch(() => ({}))) as { accion?: string; sub?: unknown }
     switch (body.accion) {
       case 'confirmar': await confirmarTurno(token); break

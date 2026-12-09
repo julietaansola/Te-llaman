@@ -81,7 +81,19 @@ aws amplifygen3 deploy
 |---|---|
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notificaciones push. Sin ellas, el aviso llega solo con la página abierta. |
 | `TE_LLAMAN_TZ` | Zona horaria con la que se reinician los números cada día. Por defecto `America/Argentina/Buenos_Aires`. |
-| `TE_LLAMAN_URL` | Dirección pública fija, si usás un dominio propio. |
+| `TE_LLAMAN_URL` | Dirección pública fija, si usás un dominio propio. También la usa el cartel con el QR. |
+| `TE_LLAMAN_CODIGO_REGISTRO` | Alta de personal. Vacío: cualquiera puede crear una cuenta. `cerrado`: no se crean cuentas nuevas (el ingreso sigue abierto). Cualquier otro valor: hay que escribir ese código en “Crear cuenta”. No uses la palabra `cerrado` como código. |
+| `TE_LLAMAN_LIMITE_IP` | Máximo de números por hora desde la misma IP en el formulario del QR. Por defecto 8. Si toda la sala comparte un WiFi, subilo (por ejemplo 60). |
+| `TE_LLAMAN_TOPE_DIA` | Máximo de números por sala y por día, en el QR, el mostrador y la API. Por defecto 500. |
+
+Cuando la cuenta del mostrador ya existe, cerrá el alta y volvé a desplegar:
+
+```bash
+aws amplifygen3 var set TE_LLAMAN_CODIGO_REGISTRO cerrado -e production
+aws amplifygen3 deploy -e production
+```
+
+El ejemplo de todas las variables está en `.env.example`. En el panel, **Pausar la sala** corta los números nuevos y **Dar número en mostrador** anota uno para quien no tiene celular.
 
 ## Costo
 

@@ -99,7 +99,7 @@ Siempre vienen como `{ "error": "codigo", "mensaje": "explicación en castellano
 | 400 | `falta_box`, `accion_invalida`, `numero_invalido` | Falta un dato o está mal escrito |
 | 401 | `falta_clave`, `clave_invalida` | Sin clave, clave de otra sala o clave reemplazada |
 | 404 | `no_encontrado`, `cola_vacia` | No hay ese número hoy, o no hay nadie esperando |
-| 409 | `estado`, `sala_inactiva` | El turno ya terminó, o la sala no recibe turnos |
+| 409 | `estado`, `sala_inactiva`, `tope_dia` | El turno ya terminó, la sala no recibe turnos, o se llegó al máximo de números del día |
 | 503 | `servidor` | El servidor no pudo responder: reintentá en unos segundos |
 
 En el plan gratuito de Amplify la base se duerme tras unos minutos sin uso. El primer pedido después de una pausa puede tardar unos segundos: usá un tiempo de espera de 15 segundos o más.

@@ -1,7 +1,7 @@
 import 'server-only'
 import { adminDb } from './db'
-import { diaLocal, generarToken } from './reglas'
-import { ZONA_HORARIA } from './env'
+import { diaLocal, ErrorDeCupo, generarToken, turnoVencido } from './reglas'
+import { topeTurnosPorDia, ZONA_HORARIA } from './env'
 import type { TurnoPublico, Sede } from './types'
 
 export async function sedePorSlug(slug: string): Promise<Pick<Sede, 'id' | 'nombre' | 'slug' | 'activa'> | null> {
@@ -17,6 +17,10 @@ export async function sedePorSlug(slug: string): Promise<Pick<Sede, 'id' | 'nomb
 export async function sacarTurno(sedeId: string, alias: string, avisoVisual: boolean) {
   const db = adminDb()
   const dia = diaLocal(new Date(), ZONA_HORARIA)
+  const { count, error: e0 } = await db.from('turnos').select('id', { count: 'exact', head: true })
+    .eq('sede_id', sedeId).eq('dia', dia)
+  if (e0) throw new Error(`turno: ${e0.code}`)
+  if ((count ?? 0) >= topeTurnosPorDia()) throw new ErrorDeCupo('tope_dia')
   for (let intento = 0; intento < 6; intento++) {
     const { data: ultimo, error: e1 } = await db.from('turnos').select('numero')
       .eq('sede_id', sedeId).eq('dia', dia).order('numero', { ascending: false }).limit(1).maybeSingle()
@@ -40,8 +44,10 @@ export async function turnoPorToken(token: string): Promise<TurnoPublico | null>
     .eq('token', token).maybeSingle()
   if (error) throw new Error(`turno: ${error.code}`)
   if (!t) return null
+  const diaTurno = String(t.dia).slice(0, 10)
+  const vencido = turnoVencido(diaTurno, diaLocal(new Date(), ZONA_HORARIA), t.estado)
   let delante = 0
-  if (t.estado === 'esperando') {
+  if (t.estado === 'esperando' && !vencido) {
     const { count, error: e2 } = await db.from('turnos').select('id', { count: 'exact', head: true })
       .eq('sede_id', t.sede_id).eq('dia', t.dia).eq('estado', 'esperando').lt('numero', t.numero)
     if (e2) throw new Error(`turno: ${e2.code}`)
@@ -50,7 +56,7 @@ export async function turnoPorToken(token: string): Promise<TurnoPublico | null>
   const sede = (Array.isArray(t.sedes) ? t.sedes[0] : t.sedes) as { nombre: string; slug: string }
   return {
     numero: t.numero, estado: t.estado, box: t.box, llamados: t.llamados,
-    llamado_at: t.llamado_at, confirmado_at: t.confirmado_at, delante, sede,
+    llamado_at: t.llamado_at, confirmado_at: t.confirmado_at, delante, vencido, sede,
   }
 }
 
