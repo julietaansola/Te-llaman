@@ -1,0 +1,225 @@
+'use client'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { TurnoPublico } from '@/lib/types'
+
+const CADA_MS = 3000
+// Vibración larga y corta, repetida: se siente aunque el celular esté en el bolsillo.
+const PATRON_VIBRACION = [700, 250, 700, 250, 1200]
+
+function base64UrlABytes(base64: string) {
+  const relleno = '='.repeat((4 - (base64.length % 4)) % 4)
+  const b = atob((base64 + relleno).replace(/-/g, '+').replace(/_/g, '/'))
+  return Uint8Array.from(b, (c) => c.charCodeAt(0))
+}
+
+type EstadoAvisos = 'sin-activar' | 'activos' | 'solo-pantalla' | 'iphone-instalar' | 'denegados'
+
+export default function TurnoVivo({ token, inicial, clavePush }: { token: string; inicial: TurnoPublico; clavePush: string | null }) {
+  const [turno, setTurno] = useState(inicial)
+  const [sinConexion, setSinConexion] = useState(false)
+  const [avisos, setAvisos] = useState<EstadoAvisos>('sin-activar')
+  const [sonido, setSonido] = useState(false)
+  const [parpadeo, setParpadeo] = useState(true)
+  const [alertaAbierta, setAlertaAbierta] = useState(inicial.estado === 'llamado' && !inicial.confirmado_at)
+  const llamadosVistos = useRef(inicial.llamados)
+  const audio = useRef<AudioContext | null>(null)
+  const repetir = useRef<ReturnType<typeof setInterval> | null>(null)
+  const wakeLock = useRef<{ release(): Promise<void> } | null>(null)
+  const botonVoy = useRef<HTMLButtonElement>(null)
+
+  // ---------- Aviso: vibración, sonido y título que titila, hasta que la persona confirme ----------
+  const pitido = useCallback(() => {
+    const ctx = audio.current
+    if (!ctx) return
+    for (let i = 0; i < 3; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.frequency.value = 880
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.35)
+      g.gain.exponentialRampToValueAtTime(0.6, ctx.currentTime + i * 0.35 + 0.02)
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.35 + 0.25)
+      o.connect(g).connect(ctx.destination)
+      o.start(ctx.currentTime + i * 0.35)
+      o.stop(ctx.currentTime + i * 0.35 + 0.3)
+    }
+  }, [])
+
+  const detenerAviso = useCallback(() => {
+    if (repetir.current) clearInterval(repetir.current)
+    repetir.current = null
+    navigator.vibrate?.(0)
+    document.title = 'Mi número · Te llaman'
+  }, [])
+
+  const dispararAviso = useCallback(() => {
+    detenerAviso()
+    setAlertaAbierta(true)
+    let alterna = false
+    const pulso = () => {
+      navigator.vibrate?.(PATRON_VIBRACION)
+      if (sonido) pitido()
+      alterna = !alterna
+      document.title = alterna ? '🔔 ¡TE LLAMAN!' : `Andá a ${turno.box ?? 'atención'}`
+    }
+    pulso()
+    repetir.current = setInterval(pulso, 3500)
+  }, [detenerAviso, pitido, sonido, turno.box])
+
+  useEffect(() => () => detenerAviso(), [detenerAviso])
+  useEffect(() => { if (alertaAbierta) botonVoy.current?.focus() }, [alertaAbierta])
+
+  // ---------- Consulta periódica: funciona siempre, con o sin push ----------
+  const consultar = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/turno/${token}`, { cache: 'no-store' })
+      if (!r.ok) throw new Error(String(r.status))
+      const nuevo = (await r.json()) as TurnoPublico
+      setSinConexion(false)
+      setTurno(nuevo)
+      if (nuevo.estado === 'llamado' && nuevo.llamados > llamadosVistos.current) {
+        llamadosVistos.current = nuevo.llamados
+        dispararAviso()
+      }
+      if (nuevo.estado !== 'llamado') { detenerAviso(); setAlertaAbierta(false) }
+    } catch {
+      setSinConexion(true)
+    }
+  }, [token, dispararAviso, detenerAviso])
+
+  useEffect(() => {
+    const id = setInterval(consultar, CADA_MS)
+    const alVolver = () => { if (document.visibilityState === 'visible') consultar() }
+    document.addEventListener('visibilitychange', alVolver)
+    // Si llega un push con la app abierta, el service worker avisa y consultamos ya.
+    const delSW = (e: MessageEvent) => { if (e.data?.tipo === 'te-llaman') consultar() }
+    navigator.serviceWorker?.addEventListener('message', delSW)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', alVolver); navigator.serviceWorker?.removeEventListener('message', delSW) }
+  }, [consultar])
+
+  // Si al abrir ya estaba llamado y sin confirmar, avisamos de entrada.
+  useEffect(() => { if (inicial.estado === 'llamado' && !inicial.confirmado_at) dispararAviso() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- Pantalla encendida mientras espera (si el navegador lo permite) ----------
+  useEffect(() => {
+    const pedir = async () => {
+      try {
+        const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock
+        if (wl && document.visibilityState === 'visible' && (turno.estado === 'esperando' || turno.estado === 'llamado')) wakeLock.current = await wl.request('screen')
+      } catch { /* sin permiso: no pasa nada */ }
+    }
+    pedir()
+    document.addEventListener('visibilitychange', pedir)
+    return () => { document.removeEventListener('visibilitychange', pedir); wakeLock.current?.release().catch(() => {}) }
+  }, [turno.estado])
+
+  // ---------- Activar avisos (push + sonido). Requiere un toque de la persona. ----------
+  useEffect(() => {
+    const ua = navigator.userAgent
+    const esIphone = /iPhone|iPad|iPod/.test(ua) && !/CriOS|FxiOS/.test(ua)
+    const instalada = matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && clavePush) setAvisos('activos')
+    else if (esIphone && !instalada) setAvisos('iphone-instalar')
+  }, [clavePush])
+
+  async function activarAvisos() {
+    // El sonido necesita un toque para poder sonar después.
+    try {
+      audio.current ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
+      await audio.current.resume()
+      setSonido(true)
+    } catch { /* sin audio */ }
+    navigator.vibrate?.(200) // prueba corta: así la persona sabe que vibra
+    if (!clavePush || !('serviceWorker' in navigator) || !('PushManager' in window)) { setAvisos('solo-pantalla'); return }
+    try {
+      const permiso = await Notification.requestPermission()
+      if (permiso !== 'granted') { setAvisos('denegados'); return }
+      const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+      await navigator.serviceWorker.ready
+      const sub = (await reg.pushManager.getSubscription()) ??
+        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlABytes(clavePush) }))
+      const r = await fetch(`/api/turno/${token}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'push', sub: sub.toJSON() }) })
+      setAvisos(r.ok ? 'activos' : 'solo-pantalla')
+    } catch {
+      setAvisos('solo-pantalla')
+    }
+  }
+
+  async function voy() {
+    detenerAviso()
+    setAlertaAbierta(false)
+    await fetch(`/api/turno/${token}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'confirmar' }) }).catch(() => {})
+    consultar()
+  }
+
+  async function cancelar() {
+    if (!window.confirm('¿Seguro que te vas? Vas a perder tu número.')) return
+    await fetch(`/api/turno/${token}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'cancelar' }) }).catch(() => {})
+    consultar()
+  }
+
+  // ---------- Vista ----------
+  const textoEstado = {
+    esperando: turno.delante === 0 ? 'Sos la próxima persona.' : turno.delante === 1 ? 'Tenés 1 persona adelante.' : `Tenés ${turno.delante} personas adelante.`,
+    llamado: `Te llamaron: andá a ${turno.box}.`,
+    atendido: 'Listo, ya te atendieron. ¡Que te vaya bien!',
+    ausente: 'Te llamaron y no te encontraron. Acercate al mostrador.',
+    cancelado: 'Cancelaste este número.',
+  }[turno.estado]
+
+  return (
+    <div className="contenedor angosto ticket">
+      {alertaAbierta && turno.estado === 'llamado' && (
+        <div className={`llamado-pantalla ${parpadeo ? 'parpadea' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="t-llamado" aria-describedby="t-box">
+          <p className="titulo" id="t-llamado">¡TE LLAMAN!</p>
+          <p style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0 }}>Andá a</p>
+          <p className="box" id="t-box">{turno.box}</p>
+          <p style={{ fontSize: '1.4rem', fontWeight: 700 }}>Turno {turno.numero}{turno.llamados > 1 ? ` · te llamaron ${turno.llamados} veces` : ''}</p>
+          <button ref={botonVoy} className="boton grande" type="button" onClick={voy}>Voy en camino</button>
+          <p><button className="boton" type="button" style={{ minHeight: 44, fontSize: '1rem' }} onClick={() => setParpadeo((p) => !p)} aria-pressed={!parpadeo}>
+            {parpadeo ? 'Dejar de parpadear' : 'Volver a parpadear'}
+          </button></p>
+        </div>
+      )}
+
+      <p className="lead" style={{ marginBottom: 0 }}>{turno.sede.nombre}</p>
+      <h1 className="visualmente-oculto">Tu número es {turno.numero}</h1>
+      <p aria-hidden="true" style={{ margin: 0, fontWeight: 700 }}>Tu número</p>
+      <p className="numero" aria-hidden="true">{turno.numero}</p>
+      <p className="estado-espera" role="status" aria-live="polite">{textoEstado}</p>
+
+      {turno.estado === 'llamado' && !alertaAbierta && (
+        <p className="aviso" style={{ fontSize: '1.3rem' }}>
+          {turno.confirmado_at ? <>✔ Avisaste que vas a <strong>{turno.box}</strong>.</> : <button className="boton grande" type="button" onClick={voy}>Voy en camino a {turno.box}</button>}
+        </p>
+      )}
+      {sinConexion && <p className="aviso error" role="alert">Se cortó la conexión. Seguimos intentando: no cierres esta página.</p>}
+
+      {(turno.estado === 'esperando' || turno.estado === 'llamado') && (
+        <div className="tarjeta" style={{ textAlign: 'left' }}>
+          {avisos === 'activos' ? (
+            <p><strong>✔ Avisos activados.</strong> Te avisamos aunque bloquees el celular. Igual conviene que dejes esta página abierta.</p>
+          ) : avisos === 'iphone-instalar' ? (
+            <>
+              <p><strong>En iPhone, para que te llegue el aviso con la pantalla bloqueada:</strong> tocá <em>Compartir</em> (el cuadrado con la flecha) y después <em>Agregar a pantalla de inicio</em>. Abrí Te llaman desde ese ícono.</p>
+              <p>Si no, dejá esta página abierta y con la pantalla encendida: igual te avisamos acá.</p>
+              <button className="boton secundario" type="button" onClick={activarAvisos}>Activar sonido en esta página</button>
+            </>
+          ) : avisos === 'denegados' ? (
+            <p>No diste permiso para notificaciones. Dejá esta página abierta: cuando te llamen, la pantalla destella{('vibrate' in navigator) ? ' y el celular vibra' : ''}.</p>
+          ) : avisos === 'solo-pantalla' ? (
+            <p>Dejá esta página abierta: cuando te llamen, la pantalla destella{('vibrate' in navigator) ? ', el celular vibra' : ''}{sonido ? ' y suena' : ''}.</p>
+          ) : (
+            <>
+              <p><strong>Para enterarte aunque bloquees el celular,</strong> activá los avisos. Vas a sentir una vibración corta de prueba.</p>
+              <button className="boton grande" type="button" onClick={activarAvisos}>Activar avisos</button>
+            </>
+          )}
+        </div>
+      )}
+
+      {turno.estado === 'esperando' && (
+        <p><button className="boton peligro" type="button" onClick={cancelar}>Me voy: cancelar mi número</button></p>
+      )}
+      <p className="ayuda">Guardá este enlace: es tu número. Si cerrás la página, volvé a escanear el QR de la sala.</p>
+    </div>
+  )
+}

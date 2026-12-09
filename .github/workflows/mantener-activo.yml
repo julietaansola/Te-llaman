@@ -1,0 +1,13 @@
+# En el plan gratuito de Amplify, el backend se pausa tras 7 días sin uso. Este ping diario lo mantiene activo
+# aunque la sala no abra todos los días. Configurá la variable del repositorio TE_LLAMAN_URL con la URL pública.
+name: Mantener activo
+on:
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.TE_LLAMAN_URL != '' }}
+    steps:
+      - run: curl -fsS --retry 5 --retry-delay 10 "${{ vars.TE_LLAMAN_URL }}/api/salud"

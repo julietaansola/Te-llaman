@@ -1,0 +1,19 @@
+{
+  "name": "te-llaman",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    // Solo el personal de cada sede inicia sesión. Los pacientes nunca crean cuenta.
+    "auth": {
+      "appName": "Te llaman",
+      "emailAndPassword": { "enabled": true }
+    }
+  }
+}

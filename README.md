@@ -1,1 +1,151 @@
-# Te-llaman
+# Te llaman 📳
+
+**Aviso de turno accesible para salas de espera.** La persona escanea un QR al llegar y saca su número desde el celular. Cuando la llaman, el celular **vibra, la pantalla destella y muestra en grande a dónde ir** ("Andá a Box 3"). El personal llama desde un panel web o desde el sistema que ya usa. No hace falta hardware, ni instalar una app, ni crear cuenta para quien espera.
+
+Es software libre (licencia MIT): cualquier guardia, CAPS, hospital, oficina pública, banco o consultorio puede instalarlo gratis, usarlo y modificarlo.
+
+> **In English.** *Te llaman* ("they're calling you") is a free, open-source, accessible queue-call web app for waiting rooms that still call people out loud. People with hearing loss, older adults and anyone in a noisy room miss their turn. Patients scan a QR code and get a number. When staff call them, their phone vibrates, flashes and shows "Go to Box 3" in huge type. Staff use a web panel or an HTTP API from their existing software. It runs for USD 0/month on AWS Amplify's free plan.
+
+## Por qué existe
+
+En muchas guardias, CAPS, oficinas y bancos todavía se llama por voz o por altavoz. Hay casos de personas sordas que [esperaron siete horas y se fueron sin atención](https://www.diariodecuyo.com.ar/enlasredes/Es-sordo-y-espero-7-horas-en-Urgencias-porque-lo-llamaron-por-los-altavoces-20170803-0042.html) porque nunca escucharon su nombre. La OMS estima que más de 1.500 millones de personas tienen algún grado de pérdida auditiva. Los turneros comerciales necesitan pantallas y tótems, cuestan dinero y no están pensados para la accesibilidad.
+
+## Qué hace
+
+| Quien espera (sin cuenta) | El personal |
+|---|---|
+| Escanea el QR y saca número, con apodo opcional | Crea su sala y obtiene un cartel imprimible con el QR |
+| Puede marcar "tengo dificultades para escuchar" | Ve la cola en vivo y quién necesita aviso visual |
+| Ve cuántas personas tiene adelante | Llama "al siguiente" a un box, vuelve a llamar, marca atendido o ausente |
+| Al ser llamada: vibración, destello amarillo y negro, pitido opcional y "Andá a Box 3" | Ve si la persona confirmó que vio el aviso, y cuánto tardó |
+| Recibe una notificación aunque tenga el celular bloqueado | Ve las métricas del día: % que no se presentó, tiempo hasta ver el aviso, espera |
+| Toca "Voy en camino" para confirmar | Puede poner una pantalla en la sala (solo número y box, nunca nombres) |
+| | Conecta el software del consultorio con la [API](docs/api.md) |
+
+**Para medir el impacto**, la app registra cuándo se llama a cada persona y cuándo confirma que vio el aviso. Así cada sala compara el **% de turnos perdidos** y el **tiempo de respuesta al llamado** antes y después de usarla.
+
+## Conectarlo con el sistema que ya usan
+
+No hace falta reemplazar el software del consultorio. Hay tres formas de usarlo, de menor a mayor integración:
+
+1. **Al lado del sistema actual.** Dejan el panel abierto en otra pestaña o en una tablet del mostrador. Cuando hacen pasar a alguien en su sistema, tocan "Llamar" en Te llaman.
+2. **Con la API.** En el panel, cada sala genera una clave. Con ella, el sistema del consultorio (o Zapier, Make, n8n, un botón físico) puede sacar números y llamar con un solo pedido HTTP:
+
+   ```bash
+   curl -X POST https://TU-DOMINIO/api/v1/salas/TU-SALA/siguiente \
+     -H "Authorization: Bearer tl_TU_CLAVE" -H "Content-Type: application/json" \
+     -d '{"box": "Box 3"}'
+   ```
+
+   La referencia completa está en [docs/api.md](docs/api.md).
+3. **Desde recepción.** Cuando recepción marca a alguien como presente, su sistema llama a `POST /turnos` y recibe el enlace personal de esa persona, para mandárselo por WhatsApp o SMS o imprimirlo como QR.
+
+## Instalarlo en tu institución
+
+Lo más simple es desplegarlo en **AWS Amplify**, que en el plan Basic cuesta USD 0 por mes e incluye el hosting, la base de datos Postgres y el ingreso del personal.
+
+Vas a necesitar:
+
+- Una cuenta de AWS (pide tarjeta para registrarse, pero el plan Basic no cobra).
+- En tu computadora: [Node.js 22.12 o posterior](https://nodejs.org/) y [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.43 o posterior, que trae el comando `aws amplifygen3`.
+
+Pasos:
+
+```bash
+git clone https://github.com/julietaansola/te-llaman.git
+cd te-llaman
+npm ci
+
+aws configure                    # o `aws sso login`: tus credenciales de AWS
+aws amplifygen3 app list         # verifica que las credenciales funcionen
+aws amplifygen3 deploy           # crea la app, la base y el ingreso en "preview"
+```
+
+La primera vez, el despliegue puede quedar unos minutos en `Queued` mientras se crea la base. Al terminar, la línea `Visit:` te da la dirección pública. Entrá, tocá **Panel del personal → Crear cuenta**, creá tu sala e imprimí el cartel.
+
+**Activar las notificaciones push** (recomendado, para que el aviso llegue con el celular bloqueado):
+
+```bash
+node scripts/generar-vapid.mjs   # imprime los comandos para guardar las claves en Amplify
+# ejecutá los comandos que imprimió, y después:
+aws amplifygen3 deploy
+```
+
+**Pasar a producción**, cuando lo hayas probado en preview: `aws amplifygen3 deploy -e production`.
+
+**Mantenerlo despierto.** En el plan gratuito, la base se duerme tras unos minutos sin uso (despierta sola en segundos) y se pausa tras 7 días sin tráfico. Si tu sala no abre todos los días, el workflow `.github/workflows/mantener-activo.yml` le hace un ping diario: en tu copia del repositorio, creá la variable `TE_LLAMAN_URL` con la dirección pública.
+
+### Variables opcionales
+
+| Variable | Para qué |
+|---|---|
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notificaciones push. Sin ellas, el aviso llega solo con la página abierta. |
+| `TE_LLAMAN_TZ` | Zona horaria con la que se reinician los números cada día. Por defecto `America/Argentina/Buenos_Aires`. |
+| `TE_LLAMAN_URL` | Dirección pública fija, si usás un dominio propio. |
+
+## Costo
+
+| Componente | Por mes |
+|---|---|
+| Amplify Hosting, Postgres y ingreso del personal (plan Basic) | USD 0 |
+| Web Push de los navegadores (Google, Apple, Mozilla, Microsoft) | USD 0 |
+| Pantallas, tótems o SMS | No se usan |
+| **Total** | **USD 0** |
+
+El plan Basic no cobra excedentes: si una institución muy grande superara sus límites, el sitio deja de responder hasta el mes siguiente. En ese caso conviene un plan de tarifa fija, desde USD 20 por mes.
+
+## Accesibilidad
+
+Diseñado con WCAG 2.2 AA como piso.
+
+- Aviso por varios sentidos: visual, vibración, notificación del sistema y sonido opcional.
+- El destello alterna una vez por segundo, debajo del umbral de 3 por segundo de WCAG 2.3.1, y se puede apagar.
+- Letra base de 18 px, números gigantes, contraste alto y modo oscuro automático.
+- Botones de 52 px o más, foco visible, enlace "Saltar al contenido" y anuncios para lectores de pantalla.
+- La pantalla queda encendida mientras se espera, si el navegador lo permite.
+- No pide nombre real, DNI ni teléfono a quien espera.
+
+**En iPhone**, las notificaciones push solo funcionan si la persona agrega Te llaman a la pantalla de inicio. La app se lo explica en pantalla. Si no lo hace, igual recibe el aviso con la página abierta.
+
+## Cómo está hecho
+
+- **Next.js 16** desplegado en **AWS Amplify Gen 3**, con su Postgres administrado y su ingreso integrado (Better Auth).
+- **El navegador solo habla con la app.** Todo acceso a datos pasa por el servidor de Next.js, con una política de seguridad de contenido estricta.
+- **Seguridad por filas (RLS).** El panel consulta la base con el JWT de cada persona del personal, así que Postgres garantiza que solo vea sus salas. Con permisos por columna, tampoco puede leer los tokens ni las suscripciones push de los pacientes.
+- **Pacientes sin cuenta.** Cada número tiene un token aleatorio de 192 bits. El servidor actúa en su nombre con una credencial firmada (SigV4) que nunca llega al navegador.
+- **Sin WebSockets.** El aviso viaja por Web Push y, como respaldo, el celular consulta el estado cada 3 segundos.
+- **API por sala.** Claves `tl_…` de 256 bits; solo se guarda su hash SHA-256.
+
+```
+app/                 páginas y rutas /api
+  s/[slug]/          sacar número (lo que abre el QR) y pantalla de la sala
+  t/[token]/         el número de la persona, con el aviso
+  panel/             panel del personal: cola, cartel con QR, clave de API
+  api/v1/            API para sistemas externos
+lib/                 acceso a datos, sesión, Web Push y reglas
+migrations/          esquema SQL, permisos y políticas RLS
+docs/api.md          referencia de la API
+public/sw.js         service worker de las notificaciones
+test/                pruebas de las reglas
+```
+
+## Desarrollar
+
+Necesitás además Docker (o Finch) para la base local.
+
+```bash
+npm ci
+aws amplifygen3 local run    # base, ingreso y `next dev` en tu máquina, sin cuenta de AWS
+npm test                     # pruebas de las reglas
+npm run typecheck
+```
+
+Los cambios de esquema van en un archivo nuevo de `migrations/` (`aws amplifygen3 local migration create --description "..."`): nunca se edita una migración ya aplicada.
+
+## Contribuir
+
+Se aceptan issues y pull requests. Ideas que harían falta: aviso por WhatsApp o SMS para quien no tiene datos móviles, extensiones de navegador para sistemas de turnos web, y una versión con Lengua de Señas Argentina.
+
+## Licencia
+
+[MIT](LICENSE). Podés usarlo, modificarlo y distribuirlo libremente, también con fines comerciales, manteniendo el aviso de licencia.
