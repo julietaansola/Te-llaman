@@ -14,3 +14,4 @@ jobs:
         env:
           AMPLIFY_BACKEND_URL: http://localhost:5431
           AMPLIFY_BACKEND_PUBLISHABLE_KEY: hpk_v1.local
+      - run: npm run demo:build

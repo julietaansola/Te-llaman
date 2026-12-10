@@ -1,5 +1,11 @@
 # Te llaman 📳
 
+**Demo en vivo / live demo: [https://julietaansola.github.io/Te-llaman/](https://julietaansola.github.io/Te-llaman/)**
+
+IA soberana en el navegador, para quien revisa el proyecto y para una guardia que todavía llama por altavoz. Detección de voz, matcher fonético rioplatense y alerta de lectura fácil, con **0 bytes de audio** saliendo del dispositivo. En español y en inglés, sin instalar nada y sin clave de API.
+
+Sovereign on-device AI for an accessible waiting room: voice activity, a Rioplatense phonetic matcher and an easy-read alert. **0 bytes of audio** leave the device. Spanish and English, no install, no API key.
+
 **Aviso de turno accesible para salas de espera.** La persona escanea un QR al llegar y saca su número desde el celular. Cuando la llaman, el celular **vibra, la pantalla destella y muestra en grande a dónde ir** ("Andá a Box 3"). El personal llama desde un panel web o desde el sistema que ya usa. No hace falta hardware, ni instalar una app, ni crear cuenta para quien espera.
 
 Es software libre (licencia MIT): cualquier guardia, CAPS, hospital, oficina pública, banco o consultorio puede instalarlo gratis, usarlo y modificarlo.
@@ -107,6 +113,44 @@ Diseñado con WCAG 2.2 AA como piso.
 
 **En iPhone**, las notificaciones push solo funcionan si la persona agrega Te llaman a la pantalla de inicio. La app se lo explica en pantalla. Si no lo hace, igual recibe el aviso con la página abierta.
 
+## Demo: IA soberana en el dispositivo
+
+Sitio estático en `demo/`, aparte de la app Next.js. No comparte rutas con Amplify y no toca Postgres. Se publica en GitHub Pages.
+
+### Español
+
+El audio, si se prende el micrófono, entra a un `AnalyserNode` de la Web Audio API. Cada frame se mide (energía en dB, umbral −45 dB) y se descarta. No hay grabación, no hay archivo y no hay `fetch`. La política `connect-src 'none'` le impide a la página abrir cualquier conexión.
+
+El texto —del simulador, o del reconocimiento del navegador solo si existe `processLocally`— pasa por un motor en TypeScript, probado en `test/edge-ia.test.ts`:
+
+1. Números hablados: `catorce` → 14, `veintiuno` → 21, `ciento cuatro` → 104, `a catorce` → A-14.
+2. Clave fonética rioplatense (seseo, yeísmo, b/v, j/y) y distancia de Levenshtein. Así `Yulieta Gonsales` coincide con `Julieta González`, y `Bocs` con `Box`.
+3. Destino: consultorio, box, ventanilla, piso o guardia, con su número.
+4. Decisión `MATCH` o `IGNORED`. Un llamado a otra persona no hace vibrar el celular.
+5. Alerta de lectura fácil, determinista, en español claro, español, inglés y portugués.
+
+Whisper en WASM/WebGPU está descrito como plugin (`EdgeAsrPlugin`, modelo ONNX local, por ejemplo `@huggingface/transformers` en WebGPU). No viaja en el bundle: la página tiene que abrir al instante y no bajar pesos de un tercero. El audio de ese plugin se copiaría a memoria WASM y se borraría al terminar.
+
+### English
+
+Static site in `demo/`, separate from the Next.js app. It does not share routes with Amplify and it does not touch Postgres.
+
+If the microphone is on, audio goes to a Web Audio `AnalyserNode`. Each frame is measured (energy in dB, threshold −45 dB) and discarded. Nothing is recorded, nothing is stored, nothing is fetched. `Content-Security-Policy: connect-src 'none'` means the page cannot open a connection.
+
+Text —from the built-in room simulator, or from the browser recognizer only when `processLocally` exists— goes through a TypeScript engine tested in `test/edge-ia.test.ts`: spoken numbers, a Rioplatense phonetic key plus Levenshtein similarity, destination extraction, a `MATCH` / `IGNORED` decision, and a deterministic easy-read alert in plain Spanish, Spanish, English and Portuguese. A call for someone else stays quiet.
+
+Whisper on WASM/WebGPU is a documented `EdgeAsrPlugin` (local ONNX weights, for example `@huggingface/transformers` on WebGPU). It is not bundled, so the first load stays small and no third party ships a model with the page.
+
+### Activar GitHub Pages / enable GitHub Pages
+
+Después de mergear a `main` / after merging to `main`:
+
+1. Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+2. `.github/workflows/pages.yml` corre `npm run demo:build` en cada push a `main` y publica `demo/dist`.
+3. La URL es [https://julietaansola.github.io/Te-llaman/](https://julietaansola.github.io/Te-llaman/). CSS y JS son relativos (`./demo.css`, `./app.js`) para resolverse bajo `/Te-llaman/`.
+
+En local: `npm run demo:build` y servir la carpeta `demo/dist`.
+
 ## Cómo está hecho
 
 - **Next.js 16** desplegado en **AWS Amplify Gen 3**, con su Postgres administrado y su ingreso integrado (Better Auth).
@@ -117,6 +161,10 @@ Diseñado con WCAG 2.2 AA como piso.
 - **API por sala.** Claves `tl_…` de 256 bits; solo se guarda su hash SHA-256.
 
 ```
+demo/                demo estática de IA en el dispositivo (GitHub Pages)
+  src/engine/        números hablados, fonética rioplatense, alerta de lectura fácil
+  src/               interfaz, VAD del micrófono y sala QR simulada
+.github/workflows/pages.yml   publica demo/dist
 app/                 páginas y rutas /api
   s/[slug]/          sacar número (lo que abre el QR) y pantalla de la sala
   t/[token]/         el número de la persona, con el aviso

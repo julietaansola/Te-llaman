@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Te llaman: demo de IA soberana en el dispositivo para salas de espera accesibles. El audio no sale del navegador.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; media-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Te llaman · IA soberana en el dispositivo</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2314202b'/%3E%3Crect y='22' width='32' height='10' fill='%23ffd400'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./demo.css">
+</head>
+<body>
+  <div id="app">
+    <a class="saltar" href="#contenido" data-i18n="skip">Saltar al contenido</a>
+    <div class="banner">
+      <p>
+        <span data-i18n="banner">Demo de IA soberana en el borde · 0 bytes subidos a la nube · Modos simulado y micrófono en vivo</span>
+        <a href="https://github.com/julietaansola/Te-llaman" data-i18n="source">Código en GitHub</a>
+      </p>
+    </div>
+    <header class="barra">
+      <div>
+        <p class="logo"><span aria-hidden="true">📳</span> Te llaman</p>
+        <p class="tagline" data-i18n="tagline">Sala de espera accesible · el audio no sale del navegador</p>
+      </div>
+      <div class="lang" role="group" aria-labelledby="lang-label">
+        <span id="lang-label" class="visualmente-oculto" data-i18n="langLabel">Idioma de la demo</span>
+        <button type="button" id="lang-es" aria-pressed="true">ES</button>
+        <button type="button" id="lang-en" aria-pressed="false">EN</button>
+      </div>
+    </header>
+    <nav class="tabs" role="tablist" aria-labelledby="tabs-label">
+      <span id="tabs-label" class="visualmente-oculto" data-i18n="tabsLabel">Secciones de la demo</span>
+      <button type="button" role="tab" id="tab-ia" aria-controls="panel-ia" aria-selected="true" data-i18n="tabIa">Te llaman IA</button>
+      <button type="button" role="tab" id="tab-qr" aria-controls="panel-qr" aria-selected="false" tabindex="-1" data-i18n="tabQr">Sala con QR</button>
+    </nav>
+    <main id="contenido" tabindex="-1">
+      <section id="panel-ia" role="tabpanel" aria-labelledby="tab-ia">
+        <div class="ia-grid">
+          <div class="columna">
+            <h1 data-i18n="heroTitle">Detección de voz en el dispositivo</h1>
+            <p class="lead" data-i18n="heroLead">Una guardia que nunca digitalizó el mostrador puede avisar el turno en el celular, sin subir el audio a ninguna nube. El pipeline corre en este navegador.</p>
+            <section class="tarjeta" aria-labelledby="perfil-titulo">
+              <h2 id="perfil-titulo" data-i18n="profileTitle">Paciente de la demo</h2>
+              <p class="ayuda" data-i18n="profileHelp">Editá el turno o el nombre y volvé a correr los mismos llamados.</p>
+              <div class="campos">
+                <div>
+                  <label for="perfil-ticket" data-i18n="ticketLabel">Turno</label>
+                  <input id="perfil-ticket" type="text" value="14" maxlength="12" autocomplete="off" spellcheck="false">
+                </div>
+                <div>
+                  <label for="perfil-nombre" data-i18n="nameLabel">Nombre</label>
+                  <input id="perfil-nombre" type="text" value="Julieta González" maxlength="60" autocomplete="name">
+                </div>
+              </div>
+            </section>
+            <section class="tarjeta" aria-labelledby="sim-titulo">
+              <h2 id="sim-titulo" data-i18n="simTitle">Simulador de la sala</h2>
+              <p class="ayuda" data-i18n="simHelp">Funciona sin micrófono y sin claves. La frase entra al pipeline como si la hubiera oído el dispositivo.</p>
+              <div class="simulador">
+                <button type="button" id="btn-exacta" data-accion="exacta">
+                  <span data-i18n="exactTitle">Coincidencia exacta</span>
+                  <small>Turno catorce, pasar al consultorio tres</small>
+                </button>
+                <button type="button" id="btn-ruidosa" data-accion="ruidosa">
+                  <span data-i18n="noisyTitle">Coincidencia fonética</span>
+                  <small>Yulieta Gonsales, box dos por favor</small>
+                </button>
+                <button type="button" id="btn-ajena" data-accion="ajena">
+                  <span data-i18n="ignoreTitle">Filtrar otro llamado</span>
+                  <small>María López, número ocho, ventanilla uno</small>
+                </button>
+              </div>
+              <form id="form-frase">
+                <label for="frase-custom" data-i18n="customLabel">Frase propia</label>
+                <div class="fila-frase">
+                  <input id="frase-custom" type="text" data-i18n-placeholder="customPlaceholder" placeholder="Escribí un llamado en español o en inglés" maxlength="240" autocomplete="off">
+                  <button type="submit" data-i18n="run">Correr el pipeline</button>
+                </div>
+              </form>
+            </section>
+            <section class="tarjeta onda-caja" aria-labelledby="onda-titulo">
+              <div class="onda-cabeza">
+                <h2 id="onda-titulo" data-i18n="waveTitle">Onda acústica</h2>
+                <button type="button" id="btn-mic" data-accion="mic" aria-pressed="false" data-i18n="mic">Micrófono en vivo</button>
+              </div>
+              <canvas id="canvas-onda" width="640" height="128" aria-hidden="true"></canvas>
+              <div class="medidor-fila">
+                <label for="medidor" data-i18n="meterLabel">Nivel de voz</label>
+                <meter id="medidor" min="-90" max="0" low="-50" high="-20" optimum="-12" value="-90"></meter>
+              </div>
+              <p id="vad-lectura"></p>
+              <p id="estado-pipeline" role="status"></p>
+            </section>
+            <details class="tarjeta whisper">
+              <summary data-i18n="whisperSummary">Motor opcional: Whisper WASM / WebGPU</summary>
+              <p data-i18n="whisperBody">No se descarga con esta demo, para que la página abra al instante. El contrato EdgeAsrPlugin acepta un modelo ONNX local (por ejemplo whisper-tiny con @huggingface/transformers en WebGPU). El audio se copiaría a la memoria WASM y se borraría al terminar. Los pesos no están en el bundle y ninguna muestra se sube.</p>
+            </details>
+          </div>
+          <aside class="inspector" aria-labelledby="insp-titulo">
+            <h2 id="insp-titulo" data-i18n="inspectorTitle">Inspector de IA soberana y privacidad</h2>
+            <ol class="pasos">
+              <li>
+                <h3><span class="indice">1</span> <span data-i18n="stepVad">VAD acústico</span></h3>
+                <p id="vad-detalle"></p>
+              </li>
+              <li>
+                <h3><span class="indice">2</span> <span data-i18n="stepAsr">ASR local</span></h3>
+                <p id="asr-detalle"></p>
+              </li>
+              <li>
+                <h3><span class="indice">3</span> <span data-i18n="stepMatch">Fonética y entidades</span></h3>
+                <p id="match-decision" data-decision=""></p>
+                <div id="match-detalle"></div>
+              </li>
+              <li>
+                <h3><span class="indice">4</span> <span data-i18n="stepPriv">Garantía de privacidad</span></h3>
+                <p id="priv-detalle"></p>
+                <p class="nota" data-i18n="privacyNote">Content-Security-Policy: connect-src none. Esta página no puede abrir conexiones.</p>
+              </li>
+            </ol>
+            <h3 data-i18n="logTitle">Registro de llamados</h3>
+            <ol id="inspector-log"></ol>
+          </aside>
+        </div>
+      </section>
+      <section id="panel-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
+        <h1 data-i18n="qrTitle">Mostrador y celular, lado a lado</h1>
+        <p class="lead" data-i18n="qrLead">Maqueta de la sala que ya existe en Te llaman. No habla con el servidor: el turno, el aviso y las métricas viven en esta página.</p>
+        <div class="subtabs" role="tablist" aria-label="Sala">
+          <button type="button" id="subtab-recepcion" aria-selected="true" data-i18n="subRecepcion">Recepción</button>
+          <button type="button" id="subtab-paciente" aria-selected="false" data-i18n="subPaciente">Paciente</button>
+        </div>
+        <div id="split" class="split" data-vista="recepcion">
+          <section class="tarjeta recepcion" aria-labelledby="rec-titulo">
+            <div class="onda-cabeza">
+              <h2 id="rec-titulo" data-i18n="reception">Recepción</h2>
+              <button type="button" id="btn-pausa" data-i18n="pause">Pausar la sala</button>
+            </div>
+            <p id="qr-sala" class="sala-nombre" data-i18n="roomName">Guardia de demostración</p>
+            <p id="qr-estado" role="status"></p>
+            <form id="form-turno">
+              <h3 data-i18n="issueTitle">Entregar turno de mostrador</h3>
+              <label for="qr-alias" data-i18n="aliasLabel">Nombre o apodo (opcional)</label>
+              <input id="qr-alias" type="text" maxlength="60" data-i18n-placeholder="aliasPlaceholder" placeholder="Ana" autocomplete="off">
+              <label class="check"><input id="qr-visual" type="checkbox" checked> <span data-i18n="visualCheck">Esta persona necesita el aviso visual</span></label>
+              <button type="submit" data-i18n="issueBtn">Entregar turno</button>
+            </form>
+            <ol id="qr-cola" class="cola"></ol>
+          </section>
+          <section class="telefono" aria-labelledby="tel-titulo">
+            <h2 id="tel-titulo" class="visualmente-oculto" data-i18n="phone">Celular del paciente</h2>
+            <div class="bisel" id="bisel">
+              <p class="marca-tel"><span aria-hidden="true">📳</span> Te llaman</p>
+              <p id="tel-sala"></p>
+              <label class="ver-label" for="ver-turno"><span data-i18n="watching">Viendo el celular del turno</span></label>
+              <select id="ver-turno"></select>
+              <p id="tel-kicker" data-i18n="yourNumber">Tu número</p>
+              <p id="tel-numero"></p>
+              <p id="tel-nombre"></p>
+              <p id="tel-estado"></p>
+              <div id="tel-facil"></div>
+              <button type="button" id="tel-vi" data-accion="confirmar-qr" data-i18n="sawIt" hidden>Ya lo vi · On my way</button>
+              <div id="tel-vivo" class="visualmente-oculto" aria-live="assertive"></div>
+            </div>
+          </section>
+        </div>
+        <h2 id="metricas-titulo" data-i18n="metricsHeading">Métricas del piloto</h2>
+        <div class="metricas" aria-live="polite" aria-labelledby="metricas-titulo">
+          <div><span id="m-llamados" class="valor">0</span> <span data-i18n="metricsCalls">Llamados</span></div>
+          <div><span id="m-confirmados" class="valor">0</span> <span data-i18n="metricsConfirmed">Confirmados</span></div>
+          <div><span id="m-latencia" class="valor">—</span> <span data-i18n="metricsLatency">Latencia media</span></div>
+          <div><span id="m-evitadas" class="valor">0</span> <span data-i18n="metricsPrevented">Turnos que no se perdieron</span></div>
+        </div>
+      </section>
+    </main>
+    <footer class="pie">
+      <p data-i18n="footer">Demo estática para revisar el pipeline. No usa Amplify ni Postgres y no envía audio. Licencia MIT.</p>
+      <p><a href="https://github.com/julietaansola/Te-llaman">github.com/julietaansola/Te-llaman</a></p>
+    </footer>
+    <noscript><p class="tarjeta">Esta demo necesita JavaScript en el navegador. No envía audio a ningún servidor.</p></noscript>
+  </div>
+  <div id="alerta" class="alerta" role="alertdialog" aria-modal="true" aria-labelledby="alerta-titulo" aria-describedby="alerta-facil" hidden>
+    <h2 id="alerta-titulo" data-i18n="alertKicker">Te llaman</h2>
+    <p id="alerta-destino" aria-live="assertive"></p>
+    <p id="alerta-ticket"></p>
+    <div id="alerta-facil" class="facil"></div>
+    <button type="button" id="btn-vi" data-accion="vi">Ya lo vi · On my way</button>
+  </div>
+  <p id="anuncio" class="visualmente-oculto" aria-live="polite"></p>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
