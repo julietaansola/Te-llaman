@@ -1,0 +1,24 @@
+import * as esbuild from 'esbuild'
+import { cpSync, mkdirSync, rmSync, statSync } from 'node:fs'
+
+rmSync('demo/dist', { recursive: true, force: true })
+mkdirSync('demo/dist', { recursive: true })
+
+await esbuild.build({
+  entryPoints: ['demo/src/main.ts'],
+  bundle: true,
+  outfile: 'demo/dist/app.js',
+  format: 'esm',
+  target: 'es2022',
+  platform: 'browser',
+  minify: true,
+  legalComments: 'none',
+  sourcemap: false,
+})
+
+cpSync('demo/index.html', 'demo/dist/index.html')
+cpSync('demo/demo.css', 'demo/dist/demo.css')
+
+const js = statSync('demo/dist/app.js').size
+const css = statSync('demo/dist/demo.css').size
+console.log(`demo/dist listo · app.js ${js} B · demo.css ${css} B`)
