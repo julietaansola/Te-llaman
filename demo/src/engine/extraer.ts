@@ -56,6 +56,7 @@ const RELLENO = new Set([
   'doctor', 'doctora', 'dra', 'dr', 'please', 'go', 'to', 'the', 'your', 'now', 'calling', 'te',
   'llaman', 'llamado', 'llamar', 'para', 'con', 'su', 'mi', 'es', 'en', 'se', 'le', 'lo', 'me',
   'you', 'they', 'are', 'patient', 'turn', 'miss', 'mr', 'mrs', 'and', 'y',
+  'llamando', 'llaman', 'llama', 'llame',
 ])
 
 const NO_SERIE = new Set(['y', 'e', 'o', 'u'])
@@ -122,7 +123,18 @@ function esLetraSerie(norm: string | undefined): norm is string {
   return !!norm && norm.length === 1 && /[a-z]/.test(norm) && !NO_SERIE.has(norm)
 }
 
-function buscarTicket(tokens: Token[], tramos: TramoNumero[], ocupados: Set<number>): { texto: string, indices: number[] } | null {
+/**
+ * "a catorce" es el turno A-14 solo si el perfil es la serie A o la letra viene en mayúscula.
+ * Si no, la "a" es la preposición de "pasar a catorce" / "llamando a catorce".
+ */
+function esLetraDeSerie(token: Token | undefined, perfil: PerfilPaciente): token is Token {
+  if (!token || !esLetraSerie(token.norm)) return false
+  if (token.norm !== 'a') return true
+  if (token.raw === 'A') return true
+  return parsearTicketEscrito(perfil.ticket).letra === 'A'
+}
+
+function buscarTicket(tokens: Token[], tramos: TramoNumero[], ocupados: Set<number>, perfil: PerfilPaciente): { texto: string, indices: number[] } | null {
   const libres = tramos.filter((t) => {
     for (let k = t.desde; k < t.hasta; k++) if (ocupados.has(k)) return false
     return true
@@ -133,15 +145,15 @@ function buscarTicket(tokens: Token[], tramos: TramoNumero[], ocupados: Set<numb
     const prev = tokens[t.desde - 1]
     const antes = tokens[t.desde - 2]
     if (prev && MARCADORES.has(prev.norm)) return 3
-    if (esLetraSerie(prev?.norm) && antes && MARCADORES.has(antes.norm)) return 3
-    if (esLetraSerie(prev?.norm)) return 2
+    if (esLetraDeSerie(prev, perfil) && antes && MARCADORES.has(antes.norm)) return 3
+    if (esLetraDeSerie(prev, perfil)) return 2
     return 1
   }
 
   const elegido = [...libres].sort((a, b) => puntaje(b) - puntaje(a) || a.desde - b.desde)[0]!
   // Sin marcador ni letra, un número suelto igual puede ser el turno (el otro número ya lo consumió el destino).
   const prev = tokens[elegido.desde - 1]
-  const letra = esLetraSerie(prev?.norm) ? prev!.norm.toUpperCase() : null
+  const letra = esLetraDeSerie(prev, perfil) ? prev.norm.toUpperCase() : null
   const indices: number[] = []
   for (let k = elegido.desde; k < elegido.hasta; k++) indices.push(k)
   if (letra) indices.push(elegido.desde - 1)
@@ -154,7 +166,7 @@ export function extraerLlamado(frase: string, perfil: PerfilPaciente): Resultado
   const tramos = tramosNumericos(norms)
   const dest = buscarDestino(tokens, tramos)
   const ocupados = new Set<number>(dest?.consumidos ?? [])
-  const ticketInfo = buscarTicket(tokens, tramos, ocupados)
+  const ticketInfo = buscarTicket(tokens, tramos, ocupados, perfil)
   if (ticketInfo) for (const i of ticketInfo.indices) ocupados.add(i)
   for (const tr of tramos) {
     for (let k = tr.desde; k < tr.hasta; k++) ocupados.add(k)
