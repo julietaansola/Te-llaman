@@ -172,6 +172,26 @@ test('la demo estática no apunta assets a la raíz del dominio', () => {
   assert.match(yml, /actions\/upload-pages-artifact@/)
   assert.match(yml, /actions\/deploy-pages@/)
   assert.match(yml, /demo\/dist/)
-  assert.equal(mensajes.en.banner, 'Sovereign Edge AI Demo · 0 bytes uploaded to cloud · Simulated & Live Mic modes')
-  assert.match(mensajes.es.banner, /0 bytes/)
+  assert.match(mensajes.en.banner, /Open source/)
+  assert.match(mensajes.es.banner, /código abierto/)
+})
+
+test('el perfil puede usar un solo identificador sin heredar ejemplos', () => {
+  const soloNombre = { nombre: 'Ana López', ticket: '' }
+  const soloTurno = { nombre: '', ticket: '28' }
+  assert.equal(extraerLlamado(FRASES_DEMO.exacta, soloNombre).decision, 'IGNORED')
+  assert.equal(extraerLlamado(FRASES_DEMO.ruidosa, soloTurno).decision, 'IGNORED')
+  assert.equal(extraerLlamado('Ana López, box dos', soloNombre).decision, 'MATCH')
+  assert.equal(extraerLlamado('Turno 28, box dos', soloTurno).decision, 'MATCH')
+})
+
+test('los controles y textos de la demo resuelven en ambos idiomas', () => {
+  const html = readFileSync('demo/index.html', 'utf8')
+  const main = readFileSync('demo/src/main.ts', 'utf8')
+  const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), m => m[1])
+  assert.equal(new Set(ids).size, ids.length)
+  for (const [, id] of main.matchAll(/\$\('([^']+)'\)/g)) assert.ok(ids.includes(id), id)
+  for (const [, clave] of html.matchAll(/data-i18n(?:-placeholder)?="([^"]+)"/g)) {
+    for (const idioma of Object.values(mensajes)) assert.ok(Object.hasOwn(idioma, clave), clave)
+  }
 })
