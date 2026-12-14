@@ -8,6 +8,8 @@ import {
   type EstadoSala, type TurnoSala,
 } from './sala.ts'
 import { indicePorTecla } from './teclas.ts'
+import { agregarSub, conEscala, conPausa, escalaDe, estadoSubInicial, sinLineas, type EstadoSub, type LineaSub } from './subtitulos.ts'
+import { pluginLocal, TomaLocal, vaciarPcm } from './toma-local.ts'
 
 const app = document.getElementById('app') as HTMLElement
 const anuncio = document.getElementById('anuncio') as HTMLElement
@@ -25,7 +27,8 @@ let sala: EstadoSala = salaInicial()
 let avisoTel = ''
 let ultimoResultado: ResultadoLlamado | null = null
 let ultimaMed: MedicionVad | null = null
-let ultimoOrigenAsr: 'idle' | 'simulado' | 'web-speech' | 'solo-vad' = 'idle'
+let ultimoOrigenAsr: 'idle' | 'simulado' | 'web-speech' | 'solo-vad' | 'plugin' = 'idle'
+let subs: EstadoSub = estadoSubInicial()
 let ultimoEstado: Clave | null = null
 const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 if (reducido) document.documentElement.classList.add('sin-movimiento')
@@ -101,6 +104,7 @@ function aplicarIdioma(): void {
   const vacio = document.querySelector<HTMLElement>('#inspector-log [data-vacio]')
   if (vacio) vacio.textContent = t('logEmpty')
   $('priv-detalle').textContent = textoPrivacidad()
+  pintarSubtitulos(true)
   pintarSala()
 }
 
@@ -159,14 +163,60 @@ function pintarMatcher(resultado: ResultadoLlamado | null): void {
   caja.append(porQue)
 }
 
-function pintarAsr(texto: string | null, origen: 'idle' | 'simulado' | 'web-speech' | 'solo-vad'): void {
+function pintarAsr(texto: string | null, origen: 'idle' | 'simulado' | 'web-speech' | 'solo-vad' | 'plugin'): void {
   const nodo = $('asr-detalle')
   if (origen === 'idle') {
     nodo.textContent = t('idleAsr')
     return
   }
-  const motor = origen === 'simulado' ? t('asrSim') : origen === 'web-speech' ? `${t('asrSpeech')} (${lang === 'es' ? 'es-AR' : 'en-US'})` : t('asrVadOnly')
+  const motor = origen === 'simulado' ? t('asrSim')
+    : origen === 'web-speech' ? `${t('asrSpeech')} (${lang === 'es' ? 'es-AR' : 'en-US'})`
+    : origen === 'plugin' ? t('asrPlugin')
+    : t('asrVadOnly')
   nodo.textContent = texto ? `${t('engineLabel')}: ${motor} — ${t('rawLabel')}: “${texto}”` : motor
+}
+
+function nodoLinea(linea: LineaSub): HTMLParagraphElement {
+  const p = document.createElement('p')
+  if (linea.coincide) p.className = 'coincide'
+  p.append(document.createTextNode(linea.texto))
+  if (linea.coincide) {
+    const marca = document.createElement('strong')
+    marca.className = 'marca-turno'
+    marca.textContent = ` ${t('capYours')}${linea.detalle ? ` · ${linea.detalle}` : ''}`
+    p.append(marca)
+  }
+  return p
+}
+
+function pintarSubtitulos(completo: boolean): void {
+  const caja = $('subtitulos')
+  caja.style.fontSize = `${escalaDe(subs)}rem`
+  const pausa = $('sub-pausa')
+  pausa.setAttribute('aria-pressed', String(subs.pausa))
+  pausa.textContent = subs.pausa ? t('capResume') : t('capPause')
+  if (!completo) return
+  caja.replaceChildren()
+  if (!subs.lineas.length) {
+    const vacio = document.createElement('p')
+    vacio.dataset.vacio = '1'
+    vacio.textContent = t('capEmpty')
+    caja.append(vacio)
+    return
+  }
+  for (const linea of subs.lineas) caja.append(nodoLinea(linea))
+}
+
+function anotarSub(resultado: ResultadoLlamado, perfil: PerfilPaciente): void {
+  const coincide = resultado.decision === 'MATCH'
+  const detalle = coincide ? [perfil.nombre, ticketLegible(perfil, resultado.ticket)].filter(Boolean).join(' · ') : ''
+  const antes = subs.lineas.length
+  subs = agregarSub(subs, { texto: resultado.transcript, coincide, detalle })
+  if (subs.lineas.length === antes) return
+  const caja = $('subtitulos')
+  caja.querySelector('[data-vacio]')?.remove()
+  const linea = subs.lineas.at(-1)
+  if (linea) caja.append(nodoLinea(linea))
 }
 
 function registrar(resultado: ResultadoLlamado): void {
@@ -222,10 +272,11 @@ function cerrarAlerta(): void {
   ultimoFoco?.focus()
 }
 
-async function publicar(frase: string, origen: 'simulado' | 'web-speech', med: MedicionVad): Promise<void> {
+async function publicar(frase: string, origen: 'simulado' | 'web-speech' | 'plugin', med: MedicionVad): Promise<void> {
   const perfil = leerPerfil()
   const resultado = extraerLlamado(frase, perfil)
-  // Solo las frases del simulador se muestran en el inspector o en el historial.
+  anotarSub(resultado, perfil)
+  // El inspector sigue guardando solo el simulador. Los subtítulos muestran también la escucha en vivo.
   ultimoResultado = origen === 'simulado' ? resultado : null
   ultimaMed = med
   ultimoOrigenAsr = origen
@@ -332,8 +383,15 @@ async function alternarMic(): Promise<void> {
   try {
     picoMic = -90
     hablaMic = 0
+    let ultimoFrame = performance.now()
+    let hz = 48000
+    const plugin = pluginLocal()
+    const toma = plugin ? new TomaLocal(hz) : null
     const entrada = await abrirMic((marco) => {
       if (id !== sesion || simulando) return
+      const ahora = performance.now()
+      const dt = ahora - ultimoFrame
+      ultimoFrame = ahora
       picoMic = marco.peakDb
       hablaMic = marco.speechMs
       dibujar($('canvas-onda') as HTMLCanvasElement, marco.samples)
@@ -343,13 +401,38 @@ async function alternarMic(): Promise<void> {
         thresholdDb: UMBRAL_DB,
         duracionMs: Math.round(marco.speechMs),
       }, true, marco.db)
+      if (!toma || !plugin) return
+      const pcm = toma.push(marco.samples, marco.speaking, dt)
+      if (!pcm || pcm.length < hz * 0.1) {
+        if (pcm) vaciarPcm(pcm)
+        return
+      }
+      void plugin.transcribir(pcm, hz).then((texto) => {
+        vaciarPcm(pcm)
+        if (id !== sesion || !texto.trim()) return
+        const med: MedicionVad = {
+          speechMs: Math.round(hablaMic),
+          peakDb: Math.round(picoMic),
+          thresholdDb: UMBRAL_DB,
+          duracionMs: Math.round(hablaMic),
+        }
+        void publicar(texto, 'plugin', med)
+      }, () => vaciarPcm(pcm))
     }, () => {
       if (id === sesion) detenerMic('failed')
     })
     if (id !== sesion) return entrada.detener()
     mic = entrada
+    hz = entrada.hz
+    toma?.ajustar(hz)
   } catch {
     if (id === sesion) detenerMic(navigator.mediaDevices ? 'micDenied' : 'micUnsupported')
+    return
+  }
+  if (pluginLocal()) {
+    mostrarEscucha('active')
+    ultimoOrigenAsr = 'plugin'
+    pintarAsr(null, 'plugin')
     return
   }
   if (!reconocimientoLocalDisponible()) {
@@ -597,6 +680,26 @@ function arranque(): void {
     if (!document.hidden) return
     cancelarSimulacion()
     if (mic || escucha === 'pending') detenerMic('background')
+  })
+  pintarSubtitulos(true)
+  $('sub-menor').addEventListener('click', () => {
+    subs = conEscala(subs, -1)
+    pintarSubtitulos(false)
+  })
+  $('sub-mayor').addEventListener('click', () => {
+    subs = conEscala(subs, 1)
+    pintarSubtitulos(false)
+  })
+  $('sub-pausa').addEventListener('click', () => {
+    subs = conPausa(subs, !subs.pausa)
+    pintarSubtitulos(false)
+    anuncio.textContent = subs.pausa ? t('capPause') : t('capResume')
+  })
+  $('sub-borrar').addEventListener('click', () => {
+    subs = sinLineas(subs)
+    pintarSubtitulos(true)
+    anuncio.textContent = t('capCleared')
+    $('subtitulos').focus()
   })
   $('btn-mic').addEventListener('click', () => { void alternarMic() })
   $('btn-vi').addEventListener('click', () => cerrarAlerta())

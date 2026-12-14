@@ -96,7 +96,7 @@ export interface MarcoMic {
   samples: Float32Array
 }
 
-export async function abrirMic(onFrame: (marco: MarcoMic) => void, alCortar: () => void): Promise<{ detener: () => void }> {
+export async function abrirMic(onFrame: (marco: MarcoMic) => void, alCortar: () => void): Promise<{ hz: number, detener: () => void }> {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('no-mic')
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
@@ -135,6 +135,7 @@ export async function abrirMic(onFrame: (marco: MarcoMic) => void, alCortar: () 
     }
     requestAnimationFrame(loop)
     return {
+      hz: ctx.sampleRate,
       detener() {
         vivo = false
         for (const pista of stream.getTracks()) pista.stop()
