@@ -11,7 +11,9 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types \"test/*.test.ts\"",
-    "demo:build": "node demo/build.mjs"
+    "demo:build": "node demo/build.mjs",
+    "bench": "node --experimental-strip-types bench/cli.ts",
+    "bench:ci": "node --experimental-strip-types bench/cli.ts --ci"
   },
   "engines": {
     "node": ">=22.12"
