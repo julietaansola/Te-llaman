@@ -7,6 +7,7 @@ import {
   salaInicial, entregarTurno, fijarPausa, verCelular, llamarTurno, confirmarTurno, metricasSala,
   type EstadoSala, type TurnoSala,
 } from './sala.ts'
+import { indicePorTecla } from './teclas.ts'
 
 const app = document.getElementById('app') as HTMLElement
 const anuncio = document.getElementById('anuncio') as HTMLElement
@@ -83,6 +84,10 @@ function aplicarIdioma(): void {
   for (const el of document.querySelectorAll<HTMLInputElement>('[data-i18n-placeholder]')) {
     const clave = el.dataset.i18nPlaceholder as Clave
     if (clave in mensajes.es) el.placeholder = t(clave)
+  }
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n-aria]')) {
+    const clave = el.dataset.i18nAria as Clave
+    if (clave in mensajes.es) el.setAttribute('aria-label', t(clave))
   }
   $('lang-es').setAttribute('aria-pressed', String(lang === 'es'))
   $('lang-en').setAttribute('aria-pressed', String(lang === 'en'))
@@ -500,10 +505,16 @@ function pintarSala(): void {
   pintarMetricas()
 }
 
-function vistaSala(vista: 'recepcion' | 'paciente'): void {
+function vistaSala(vista: 'recepcion' | 'paciente', enfocar = false): void {
   $('split').dataset.vista = vista
-  $('subtab-recepcion').setAttribute('aria-selected', String(vista === 'recepcion'))
-  $('subtab-paciente').setAttribute('aria-selected', String(vista === 'paciente'))
+  const recepcion = vista === 'recepcion'
+  const tabRecepcion = $('subtab-recepcion')
+  const tabPaciente = $('subtab-paciente')
+  tabRecepcion.setAttribute('aria-selected', String(recepcion))
+  tabPaciente.setAttribute('aria-selected', String(!recepcion))
+  tabRecepcion.tabIndex = recepcion ? 0 : -1
+  tabPaciente.tabIndex = recepcion ? -1 : 0
+  if (enfocar) (recepcion ? tabRecepcion : tabPaciente).focus()
 }
 
 function arranque(): void {
@@ -522,10 +533,10 @@ function arranque(): void {
   $('tab-qr').addEventListener('click', () => seleccionarTab(1, false))
   $('tab-ia').parentElement?.addEventListener('keydown', (ev) => {
     const e = ev as KeyboardEvent
-    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return
-    e.preventDefault()
     const actual = $('tab-ia').getAttribute('aria-selected') === 'true' ? 0 : 1
-    const sig = e.key === 'Home' ? 0 : e.key === 'End' ? 1 : (actual + (e.key === 'ArrowRight' ? 1 : -1) + 2) % 2
+    const sig = indicePorTecla(actual, 2, e.key)
+    if (sig === null) return
+    e.preventDefault()
     seleccionarTab(sig, true)
   })
   $('btn-exacta').addEventListener('click', () => { void correrSimulado(FRASES_DEMO.exacta) })
@@ -539,6 +550,11 @@ function arranque(): void {
   $('btn-vi').addEventListener('click', () => cerrarAlerta())
   $('alerta').addEventListener('keydown', (ev) => {
     const e = ev as KeyboardEvent
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      cerrarAlerta()
+      return
+    }
     if (e.key === 'Tab') {
       e.preventDefault()
       $('btn-vi').focus()
@@ -596,6 +612,14 @@ function arranque(): void {
   })
   $('subtab-recepcion').addEventListener('click', () => vistaSala('recepcion'))
   $('subtab-paciente').addEventListener('click', () => vistaSala('paciente'))
+  $('subtab-recepcion').parentElement?.addEventListener('keydown', (ev) => {
+    const e = ev as KeyboardEvent
+    const actual = $('subtab-recepcion').getAttribute('aria-selected') === 'true' ? 0 : 1
+    const sig = indicePorTecla(actual, 2, e.key)
+    if (sig === null) return
+    e.preventDefault()
+    vistaSala(sig === 0 ? 'recepcion' : 'paciente', true)
+  })
   window.addEventListener('pagehide', () => detenerMic())
 }
 

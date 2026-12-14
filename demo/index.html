@@ -127,12 +127,12 @@
       <section id="panel-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
         <h1 data-i18n="qrTitle">Mostrador y celular, lado a lado</h1>
         <p class="lead" data-i18n="qrLead">Maqueta de la sala que ya existe en Te llaman. No habla con el servidor: el turno, el aviso y las métricas viven en esta página.</p>
-        <div class="subtabs" role="tablist" aria-label="Sala">
-          <button type="button" id="subtab-recepcion" aria-selected="true" data-i18n="subRecepcion">Recepción</button>
-          <button type="button" id="subtab-paciente" aria-selected="false" data-i18n="subPaciente">Paciente</button>
+        <div class="subtabs" role="tablist" data-i18n-aria="salaTabs" aria-label="Vista de la sala">
+          <button type="button" role="tab" id="subtab-recepcion" aria-controls="panel-recepcion" aria-selected="true" data-i18n="subRecepcion">Recepción</button>
+          <button type="button" role="tab" id="subtab-paciente" aria-controls="panel-paciente" aria-selected="false" tabindex="-1" data-i18n="subPaciente">Paciente</button>
         </div>
         <div id="split" class="split" data-vista="recepcion">
-          <section class="tarjeta recepcion" aria-labelledby="rec-titulo">
+          <section id="panel-recepcion" class="tarjeta recepcion" role="tabpanel" aria-labelledby="rec-titulo">
             <div class="onda-cabeza">
               <h2 id="rec-titulo" data-i18n="reception">Recepción</h2>
               <button type="button" id="btn-pausa" data-i18n="pause">Pausar la sala</button>
@@ -148,7 +148,7 @@
             </form>
             <ol id="qr-cola" class="cola"></ol>
           </section>
-          <section class="telefono" aria-labelledby="tel-titulo">
+          <section id="panel-paciente" class="telefono" role="tabpanel" aria-labelledby="tel-titulo">
             <h2 id="tel-titulo" class="visualmente-oculto" data-i18n="phone">Celular del paciente</h2>
             <div class="bisel" id="bisel">
               <p class="marca-tel"><span aria-hidden="true">📳</span> Te llaman</p>
