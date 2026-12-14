@@ -14,7 +14,7 @@
     <a class="saltar" href="#contenido" data-i18n="skip">Saltar al contenido</a>
     <div class="banner">
       <p>
-        <span data-i18n="banner">Demo de IA soberana en el borde · 0 bytes subidos a la nube · Modos simulado y micrófono en vivo</span>
+        <span data-i18n="banner">Demo de código abierto · El audio queda en tu dispositivo</span>
         <a href="https://github.com/julietaansola/Te-llaman" data-i18n="source">Código en GitHub</a>
       </p>
     </div>
@@ -38,25 +38,48 @@
       <section id="panel-ia" role="tabpanel" aria-labelledby="tab-ia">
         <div class="ia-grid">
           <div class="columna">
-            <h1 data-i18n="heroTitle">Detección de voz en el dispositivo</h1>
-            <p class="lead" data-i18n="heroLead">Una guardia que nunca digitalizó el mostrador puede avisar el turno en el celular, sin subir el audio a ninguna nube. El pipeline corre en este navegador.</p>
+            <h1 data-i18n="heroTitle">¿Te llaman a vos?</h1>
+            <p class="lead" data-i18n="heroLead">Probá cómo se ve el aviso cuando llaman tu nombre o tu turno. Es una demo y puede omitir llamados.</p>
             <section class="tarjeta" aria-labelledby="perfil-titulo">
-              <h2 id="perfil-titulo" data-i18n="profileTitle">Paciente de la demo</h2>
-              <p class="ayuda" data-i18n="profileHelp">Editá el turno o el nombre y volvé a correr los mismos llamados.</p>
+              <div class="onda-cabeza">
+                <h2 id="perfil-titulo" data-i18n="profileTitle">Tu turno</h2>
+                <button type="button" id="preview" data-i18n="preview">Probar aviso</button>
+              </div>
+              <p class="ayuda" data-i18n="profileHelp">Usá los ejemplos o ingresá tu nombre, tu número o ambos.</p>
               <div class="campos">
                 <div>
                   <label for="perfil-ticket" data-i18n="ticketLabel">Turno</label>
-                  <input id="perfil-ticket" type="text" value="14" maxlength="12" autocomplete="off" spellcheck="false">
+                  <input id="perfil-ticket" aria-describedby="escucha" type="text" value="14" maxlength="12" autocomplete="off" spellcheck="false">
                 </div>
                 <div>
                   <label for="perfil-nombre" data-i18n="nameLabel">Nombre</label>
-                  <input id="perfil-nombre" type="text" value="Julieta González" maxlength="60" autocomplete="name">
+                  <input id="perfil-nombre" type="text" value="Julieta González" maxlength="60" autocomplete="off">
                 </div>
               </div>
             </section>
+            <section class="tarjeta onda-caja" aria-labelledby="onda-titulo">
+              <div class="onda-cabeza">
+                <h2 id="onda-titulo" data-i18n="waveTitle">Escucha en vivo</h2>
+                <button type="button" id="btn-mic" data-accion="mic" aria-pressed="false" data-i18n="mic">Activar micrófono</button>
+              </div>
+              <p id="escucha" role="status" aria-atomic="true"></p>
+              <p class="ayuda" data-i18n="hint"></p>
+              <details>
+                <summary data-i18n="details"></summary>
+              <canvas id="canvas-onda" width="640" height="128" aria-hidden="true"></canvas>
+              <div class="medidor-fila">
+                <label for="medidor" data-i18n="meterLabel">Nivel de voz</label>
+                <meter id="medidor" min="-90" max="0" low="-50" high="-20" optimum="-12" value="-90"></meter>
+              </div>
+              <p id="vad-lectura"></p>
+              </details>
+            </section>
+          </div>
+          <div class="columna">
             <section class="tarjeta" aria-labelledby="sim-titulo">
-              <h2 id="sim-titulo" data-i18n="simTitle">Simulador de la sala</h2>
-              <p class="ayuda" data-i18n="simHelp">Funciona sin micrófono y sin claves. La frase entra al pipeline como si la hubiera oído el dispositivo.</p>
+              <h2 id="sim-titulo" data-i18n="simTitle">Probá un llamado</h2>
+              <p class="ayuda" data-i18n="simHelp">Estos ejemplos usan el turno 14 y el nombre Julieta González. No necesitan micrófono.</p>
+              <p id="estado-pipeline" role="status"></p>
               <div class="simulador">
                 <button type="button" id="btn-exacta" data-accion="exacta">
                   <span data-i18n="exactTitle">Coincidencia exacta</span>
@@ -75,30 +98,17 @@
                 <label for="frase-custom" data-i18n="customLabel">Frase propia</label>
                 <div class="fila-frase">
                   <input id="frase-custom" type="text" data-i18n-placeholder="customPlaceholder" placeholder="Escribí un llamado en español o en inglés" maxlength="240" autocomplete="off">
-                  <button type="submit" data-i18n="run">Correr el pipeline</button>
+                  <button type="submit" data-i18n="run">Probar frase</button>
                 </div>
               </form>
             </section>
-            <section class="tarjeta onda-caja" aria-labelledby="onda-titulo">
-              <div class="onda-cabeza">
-                <h2 id="onda-titulo" data-i18n="waveTitle">Onda acústica</h2>
-                <button type="button" id="btn-mic" data-accion="mic" aria-pressed="false" data-i18n="mic">Micrófono en vivo</button>
-              </div>
-              <canvas id="canvas-onda" width="640" height="128" aria-hidden="true"></canvas>
-              <div class="medidor-fila">
-                <label for="medidor" data-i18n="meterLabel">Nivel de voz</label>
-                <meter id="medidor" min="-90" max="0" low="-50" high="-20" optimum="-12" value="-90"></meter>
-              </div>
-              <p id="vad-lectura"></p>
-              <p id="estado-pipeline" role="status"></p>
-            </section>
+          </div>
+          <details class="inspector">
+            <summary id="insp-titulo" data-i18n="inspectorTitle">Cómo funciona y qué datos usa</summary>
             <details class="tarjeta whisper">
               <summary data-i18n="whisperSummary">Motor opcional: Whisper WASM / WebGPU</summary>
               <p data-i18n="whisperBody">No se descarga con esta demo, para que la página abra al instante. El contrato EdgeAsrPlugin acepta un modelo ONNX local (por ejemplo whisper-tiny con @huggingface/transformers en WebGPU). El audio se copiaría a la memoria WASM y se borraría al terminar. Los pesos no están en el bundle y ninguna muestra se sube.</p>
             </details>
-          </div>
-          <aside class="inspector" aria-labelledby="insp-titulo">
-            <h2 id="insp-titulo" data-i18n="inspectorTitle">Inspector de IA soberana y privacidad</h2>
             <ol class="pasos">
               <li>
                 <h3><span class="indice">1</span> <span data-i18n="stepVad">VAD acústico</span></h3>
@@ -121,7 +131,7 @@
             </ol>
             <h3 data-i18n="logTitle">Registro de llamados</h3>
             <ol id="inspector-log"></ol>
-          </aside>
+          </details>
         </div>
       </section>
       <section id="panel-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
@@ -180,12 +190,12 @@
     </footer>
     <noscript><p class="tarjeta">Esta demo necesita JavaScript en el navegador. No envía audio a ningún servidor.</p></noscript>
   </div>
-  <div id="alerta" class="alerta" role="alertdialog" aria-modal="true" aria-labelledby="alerta-titulo" aria-describedby="alerta-facil" hidden>
-    <h2 id="alerta-titulo" data-i18n="alertKicker">Te llaman</h2>
-    <p id="alerta-destino" aria-live="assertive"></p>
+  <div id="alerta" class="alerta" role="alertdialog" aria-modal="true" aria-labelledby="alerta-titulo" aria-describedby="alerta-destino alerta-ticket alerta-facil" hidden>
+    <h2 id="alerta-titulo" data-i18n="alertKicker">¡Te llaman!</h2>
+    <p id="alerta-destino"></p>
     <p id="alerta-ticket"></p>
     <div id="alerta-facil" class="facil"></div>
-    <button type="button" id="btn-vi" data-accion="vi">Ya lo vi · On my way</button>
+    <button type="button" id="btn-vi" data-accion="vi" data-i18n="ack">Ya lo vi</button>
   </div>
   <p id="anuncio" class="visualmente-oculto" aria-live="polite"></p>
   <script type="module" src="./app.js"></script>
