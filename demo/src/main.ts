@@ -45,8 +45,8 @@ function vibrar(): void {
 }
 
 function leerPerfil(): PerfilPaciente {
-  const ticket = ($('perfil-ticket') as HTMLInputElement).value.trim() || '14'
-  const nombre = ($('perfil-nombre') as HTMLInputElement).value.trim() || 'Julieta González'
+  const ticket = ($('perfil-ticket') as HTMLInputElement).value.trim()
+  const nombre = ($('perfil-nombre') as HTMLInputElement).value.trim()
   return { ticket, nombre }
 }
 
@@ -91,6 +91,7 @@ function aplicarIdioma(): void {
   }
   $('lang-es').setAttribute('aria-pressed', String(lang === 'es'))
   $('lang-en').setAttribute('aria-pressed', String(lang === 'en'))
+  mostrarEscucha(escucha)
   const micBtn = $('btn-mic')
   micBtn.textContent = mic ? t('micStop') : t('mic')
   pintarVad(ultimaMed)
@@ -191,32 +192,15 @@ function logVacio(): void {
   log.append(li)
 }
 
-function abrirAlerta(resultado: ResultadoLlamado, perfil: PerfilPaciente): void {
+function abrirAlerta(resultado: Pick<ResultadoLlamado, 'destino' | 'ticket'>, perfil: PerfilPaciente, prueba = false): void {
+  if (!$('alerta').hidden) return
+  ultimoFoco = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  $('alerta-titulo').textContent = t(prueba ? 'testAlert' : 'alertKicker')
   const ticket = ticketLegible(perfil, resultado.ticket)
   const idioma = lang === 'es' ? 'es' : 'en'
-  const alerta = generarAlerta({ nombre: perfil.nombre.trim(), ticket, destino: resultado.destino })
   $('alerta-destino').textContent = destinoGrande(resultado.destino, idioma)
-  $('alerta-ticket').textContent = `${t('ticketLabel')} ${ticket}`
-  const facil = $('alerta-facil')
-  facil.replaceChildren()
-  const bloques: [string, string[]][] = [
-    [t('claroName'), alerta.claro],
-    [t('esName'), alerta.es],
-    [t('enName'), alerta.en],
-    [t('ptName'), alerta.pt],
-  ]
-  for (const [nombre, lineas] of bloques) {
-    const art = document.createElement('article')
-    const h = document.createElement('h3')
-    h.textContent = nombre
-    art.append(h)
-    for (const linea of lineas) {
-      const p = document.createElement('p')
-      p.textContent = linea
-      art.append(p)
-    }
-    facil.append(art)
-  }
+  $('alerta-ticket').textContent = ticket === '—' ? '' : t('ticketLabel') + ' ' + ticket
+  $('alerta-facil').textContent = perfil.nombre
   const dialogo = $('alerta')
   dialogo.classList.toggle('destello', !reducido)
   app.inert = true
@@ -229,6 +213,7 @@ function abrirAlerta(resultado: ResultadoLlamado, perfil: PerfilPaciente): void 
 function cerrarAlerta(): void {
   const latencia = performance.now() - tAlerta
   $('alerta').hidden = true
+  try { navigator.vibrate?.(0) } catch { /* sin actuador */ }
   app.inert = false
   anuncio.textContent = `${t('sawIn')} ${formatoMs(latencia)}`
   const extra = document.createElement('p')
@@ -240,20 +225,20 @@ function cerrarAlerta(): void {
 async function publicar(frase: string, origen: 'simulado' | 'web-speech', med: MedicionVad): Promise<void> {
   const perfil = leerPerfil()
   const resultado = extraerLlamado(frase, perfil)
-  ultimoResultado = resultado
+  // Solo las frases del simulador se muestran en el inspector o en el historial.
+  ultimoResultado = origen === 'simulado' ? resultado : null
   ultimaMed = med
   ultimoOrigenAsr = origen
   pintarVad(med, false)
-  pintarAsr(resultado.transcript, origen)
-  pintarMatcher(resultado)
+  pintarAsr(ultimoResultado?.transcript ?? null, origen)
+  pintarMatcher(ultimoResultado)
   $('priv-detalle').textContent = textoPrivacidad()
-  registrar(resultado)
+  if (origen === 'simulado') registrar(resultado)
   const estado = $('estado-pipeline')
   if (resultado.decision === 'MATCH') {
     ultimoEstado = 'announcedMatch'
     estado.textContent = t('announcedMatch')
     anuncio.textContent = t('announcedMatch')
-    ultimoFoco = document.activeElement instanceof HTMLElement ? document.activeElement : null
     abrirAlerta(resultado, perfil)
   } else {
     ultimoEstado = 'quiet'
@@ -264,7 +249,8 @@ async function publicar(frase: string, origen: 'simulado' | 'web-speech', med: M
 
 async function correrSimulado(frase: string): Promise<void> {
   const limpia = frase.trim()
-  if (!limpia) return
+  if (!limpia || !perfilValido()) return
+  detenerMic()
   const mio = ++generacion
   animacion?.cancelar()
   simulando = true
@@ -278,31 +264,76 @@ async function correrSimulado(frase: string): Promise<void> {
   })
   animacion = anim
   const med = await anim.terminado
-  simulando = false
   if (mio !== generacion) return
+  simulando = false
   await publicar(limpia, 'simulado', med)
 }
 
-function detenerMic(): void {
-  mic?.detener()
+let escucha: Clave = 'off'
+let sesion = 0
+
+function mostrarEscucha(clave: Clave): void {
+  escucha = clave
+  const estado = $('escucha')
+  estado.dataset.estado = clave
+  estado.textContent = t(clave)
+}
+
+function perfilValido(): boolean {
+  const { ticket, nombre } = leerPerfil()
+  if (ticket ? parsearTicketEscrito(ticket).numero !== null : !!nombre) return true
+  detenerMic('invalid')
+  $('perfil-ticket').focus()
+  return false
+}
+
+function cancelarSimulacion(): void {
+  generacion++
+  animacion?.cancelar()
+  animacion = null
+  simulando = false
+}
+
+function detenerMic(motivo: Clave = 'off'): void {
+  sesion++
   asr?.detener()
+  mic?.detener()
   mic = null
   asr = null
   const btn = $('btn-mic')
   btn.setAttribute('aria-pressed', 'false')
   btn.textContent = t('mic')
+  mostrarEscucha(motivo)
+  if (ultimoOrigenAsr !== 'simulado') {
+    ultimoOrigenAsr = 'idle'
+    ultimoResultado = null
+    ultimaMed = null
+    pintarAsr(null, 'idle')
+    pintarMatcher(null)
+    pintarVad(null)
+  }
 }
 
 async function alternarMic(): Promise<void> {
-  if (mic) {
+  if (mic || escucha === 'pending') {
     detenerMic()
     return
   }
+  if (!perfilValido()) return
+  cancelarSimulacion()
+  ultimoEstado = null
+  $('estado-pipeline').textContent = ''
+  ultimoResultado = null
+  pintarMatcher(null)
+  const id = ++sesion
+  mostrarEscucha('pending')
+  $('btn-mic').textContent = t('micStop')
+  $('btn-mic').setAttribute('aria-pressed', 'true')
   try {
     picoMic = -90
     hablaMic = 0
-    mic = await abrirMic((marco) => {
-      if (simulando) return
+    const entrada = await abrirMic((marco) => {
+      if (id !== sesion || simulando) return
       picoMic = marco.peakDb
       hablaMic = marco.speechMs
       dibujar($('canvas-onda') as HTMLCanvasElement, marco.samples)
@@ -312,17 +343,17 @@ async function alternarMic(): Promise<void> {
         thresholdDb: UMBRAL_DB,
         duracionMs: Math.round(marco.speechMs),
       }, true, marco.db)
+    }, () => {
+      if (id === sesion) detenerMic('failed')
     })
+    if (id !== sesion) return entrada.detener()
+    mic = entrada
   } catch {
-    anuncio.textContent = navigator.mediaDevices ? t('micDenied') : t('micUnsupported')
-    $('estado-pipeline').textContent = anuncio.textContent
-    detenerMic()
+    if (id === sesion) detenerMic(navigator.mediaDevices ? 'micDenied' : 'micUnsupported')
     return
   }
-  const btn = $('btn-mic')
-  btn.setAttribute('aria-pressed', 'true')
-  btn.textContent = t('micStop')
   if (!reconocimientoLocalDisponible()) {
+    mostrarEscucha('asrVadOnly')
     ultimoOrigenAsr = 'solo-vad'
     pintarAsr(null, 'solo-vad')
     return
@@ -335,14 +366,16 @@ async function alternarMic(): Promise<void> {
       duracionMs: Math.round(hablaMic),
     }
     void publicar(texto, 'web-speech', med)
-  }, () => {
-    pintarAsr(null, 'solo-vad')
-  })
-  if (!asr) pintarAsr(null, 'solo-vad')
+  }, () => detenerMic('failed'), mostrarEscucha)
+  if (!asr && id === sesion) detenerMic('failed')
 }
 
 function seleccionarTab(indice: number, enfocar: boolean): void {
   const ia = indice === 0
+  if (!ia) {
+    cancelarSimulacion()
+    detenerMic()
+  }
   const tabIa = $('tab-ia')
   const tabQr = $('tab-qr')
   tabIa.setAttribute('aria-selected', String(ia))
@@ -527,8 +560,8 @@ function arranque(): void {
   const silencio = new Float32Array(64)
   dibujar($('canvas-onda') as HTMLCanvasElement, silencio)
 
-  $('lang-es').addEventListener('click', () => { lang = 'es'; aplicarIdioma() })
-  $('lang-en').addEventListener('click', () => { lang = 'en'; aplicarIdioma() })
+  $('lang-es').addEventListener('click', () => { detenerMic(); lang = 'es'; aplicarIdioma() })
+  $('lang-en').addEventListener('click', () => { detenerMic(); lang = 'en'; aplicarIdioma() })
   $('tab-ia').addEventListener('click', () => seleccionarTab(0, false))
   $('tab-qr').addEventListener('click', () => seleccionarTab(1, false))
   $('tab-ia').parentElement?.addEventListener('keydown', (ev) => {
@@ -545,6 +578,25 @@ function arranque(): void {
   $('form-frase').addEventListener('submit', (ev) => {
     ev.preventDefault()
     void correrSimulado(($('frase-custom') as HTMLInputElement).value)
+  })
+  $('preview').addEventListener('click', () => {
+    if (!perfilValido()) return
+    cancelarSimulacion()
+    detenerMic()
+    abrirAlerta({ ticket: null, destino: { tipo: 'box', numero: 2, crudo: 'Box 2' } }, leerPerfil(), true)
+  })
+  for (const campo of ['perfil-ticket', 'perfil-nombre']) {
+    $(campo).addEventListener('input', () => {
+      cancelarSimulacion()
+      detenerMic()
+      ultimoEstado = null
+      $('estado-pipeline').textContent = ''
+    })
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return
+    cancelarSimulacion()
+    if (mic || escucha === 'pending') detenerMic('background')
   })
   $('btn-mic').addEventListener('click', () => { void alternarMic() })
   $('btn-vi').addEventListener('click', () => cerrarAlerta())
@@ -612,15 +664,9 @@ function arranque(): void {
   })
   $('subtab-recepcion').addEventListener('click', () => vistaSala('recepcion'))
   $('subtab-paciente').addEventListener('click', () => vistaSala('paciente'))
-  $('subtab-recepcion').parentElement?.addEventListener('keydown', (ev) => {
-    const e = ev as KeyboardEvent
-    const actual = $('subtab-recepcion').getAttribute('aria-selected') === 'true' ? 0 : 1
-    const sig = indicePorTecla(actual, 2, e.key)
-    if (sig === null) return
-    e.preventDefault()
-    vistaSala(sig === 0 ? 'recepcion' : 'paciente', true)
+  window.addEventListener('pagehide', () => {
+    if (mic || escucha === 'pending') detenerMic('background')
   })
-  window.addEventListener('pagehide', () => detenerMic())
 }
 
 arranque()

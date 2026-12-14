@@ -96,43 +96,55 @@ export interface MarcoMic {
   samples: Float32Array
 }
 
-export async function abrirMic(onFrame: (marco: MarcoMic) => void): Promise<{ detener: () => void }> {
+export async function abrirMic(onFrame: (marco: MarcoMic) => void, alCortar: () => void): Promise<{ detener: () => void }> {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('no-mic')
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
     video: false,
   })
-  const ctx = new AudioContext()
-  const source = ctx.createMediaStreamSource(stream)
-  const analyser = ctx.createAnalyser()
-  analyser.fftSize = 2048
-  source.connect(analyser)
-  const buf = new Float32Array(analyser.fftSize)
-  let speechMs = 0
-  let peakDb = -90
-  let ultimo = performance.now()
-  let vivo = true
-  if (ctx.state === 'suspended') await ctx.resume()
-  const loop = () => {
-    if (!vivo) return
-    analyser.getFloatTimeDomainData(buf)
-    let sum = 0
-    for (let i = 0; i < buf.length; i++) sum += (buf[i] ?? 0) ** 2
-    const db = dbDesdeRms(Math.sqrt(sum / buf.length))
-    const ahora = performance.now()
-    if (esHabla(db)) speechMs += ahora - ultimo
-    ultimo = ahora
-    if (db > peakDb) peakDb = db
-    onFrame({ db, speaking: esHabla(db), speechMs, peakDb, samples: buf })
+  let contexto: AudioContext | undefined
+  try {
+    const ctx = new AudioContext()
+    contexto = ctx
+    for (const pista of stream.getTracks()) {
+      pista.addEventListener('ended', alCortar, { once: true })
+    }
+    const source = ctx.createMediaStreamSource(stream)
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 2048
+    source.connect(analyser)
+    const buf = new Float32Array(analyser.fftSize)
+    let speechMs = 0
+    let peakDb = -90
+    let ultimo = performance.now()
+    let vivo = true
+    if (ctx.state === 'suspended') await ctx.resume()
+    if (!stream.active) throw new Error('inactive')
+    const loop = () => {
+      if (!vivo) return
+      analyser.getFloatTimeDomainData(buf)
+      let sum = 0
+      for (let i = 0; i < buf.length; i++) sum += (buf[i] ?? 0) ** 2
+      const db = dbDesdeRms(Math.sqrt(sum / buf.length))
+      const ahora = performance.now()
+      if (esHabla(db)) speechMs += ahora - ultimo
+      ultimo = ahora
+      if (db > peakDb) peakDb = db
+      onFrame({ db, speaking: esHabla(db), speechMs, peakDb, samples: buf })
+      requestAnimationFrame(loop)
+    }
     requestAnimationFrame(loop)
-  }
-  requestAnimationFrame(loop)
-  return {
-    detener() {
-      vivo = false
-      for (const pista of stream.getTracks()) pista.stop()
-      void ctx.close()
-    },
+    return {
+      detener() {
+        vivo = false
+        for (const pista of stream.getTracks()) pista.stop()
+        void ctx.close()
+      },
+    }
+  } catch (error) {
+    for (const pista of stream.getTracks()) pista.stop()
+    void contexto?.close()
+    throw error
   }
 }
 

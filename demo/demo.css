@@ -98,7 +98,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 meter { flex: 1 1 160px; height: 28px; width: 100%; }
 .inspector {
   background: var(--ink); color: #f7f4ec; border: 2px solid var(--ink); padding: 1rem;
-  position: sticky; top: .5rem;
+  grid-column: 1 / -1;
 }
 .inspector h2, .inspector h3 { color: #fff; }
 .inspector .nota { color: #d5dde6; }
@@ -141,7 +141,7 @@ meter { flex: 1 1 160px; height: 28px; width: 100%; }
 .marca-tel { font-weight: 800; margin: 0; }
 #tel-numero { font-size: clamp(4rem, 12vw, 6.5rem); font-weight: 800; line-height: .9; margin: .2rem 0; }
 #tel-estado { font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 800; margin: .2rem 0 .6rem; }
-.bisel.destello { animation: destello 1s steps(1, end) infinite; }
+.bisel.destello { animation: destello 1s steps(1, end) 2; }
 .bisel .facil p { margin: 0 0 .25rem; }
 .metricas {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-top: 1rem;
@@ -155,20 +155,17 @@ meter { flex: 1 1 160px; height: 28px; width: 100%; }
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: 1.5rem 1rem 2rem; gap: .35rem;
 }
-.alerta.destello { animation: destello 1s steps(1, end) infinite; }
+.alerta.destello { animation: destello 1s steps(1, end) 2; }
 .alerta .kicker, #alerta-titulo { margin: 0; font-weight: 800; }
 #alerta-titulo { font-size: clamp(1.4rem, 3vw, 2rem); }
 #alerta-destino { font-size: clamp(3.2rem, 12vw, 7.5rem); font-weight: 800; line-height: .95; margin: .2rem 0; }
 #alerta-ticket { font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 800; margin: 0; }
-.facil { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; width: min(960px, 100%); text-align: left; margin: .6rem 0 1rem; }
-.facil article { background: #fff; color: #000; border: 3px solid #000; padding: .7rem .8rem; }
-.facil h3 { font-family: "Segoe UI", sans-serif; font-size: .95rem; margin: 0 0 .35rem; }
-.facil p { margin: 0 0 .25rem; }
+.facil { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; width: min(960px, 100%); text-align: center; margin: .6rem 0 1rem; }
 #btn-vi, #tel-vi {
   background: #000; color: var(--yellow); border: 3px solid var(--yellow); min-height: 64px; min-width: min(100%, 320px);
   font-size: 1.25rem; padding: .8rem 1.2rem;
 }
-.alerta.destello #btn-vi { animation: destelloBtn 1s steps(1, end) infinite; }
+.alerta.destello #btn-vi { animation: destelloBtn 1s steps(1, end) 2; }
 @keyframes destello {
   0% { background: #ffd400; color: #000; }
   50% { background: #000; color: #ffd400; }
@@ -197,4 +194,39 @@ meter { flex: 1 1 160px; height: 28px; width: 100%; }
 }
 @media (forced-colors: active) {
   :focus-visible { outline: 3px solid CanvasText; }
+}
+
+/* La escucha y los ejemplos tienen el mismo orden de lectura en ambas vistas. */
+.ia-grid { gap: 1.25rem; }
+.columna, .campos > div, .fila-frase input { min-width: 0; }
+.columna > :last-child { margin-bottom: 0; }
+.ia-grid .tarjeta, .inspector { border-radius: 1rem; }
+.columna .tarjeta { border: 1px solid #bcc6c8; padding: clamp(.85rem, 2vw, 1.35rem); }
+.ia-grid :is(input, button) { border-radius: .55rem; }
+.ia-grid summary { cursor: pointer; padding-block: .6rem; font-weight: 750; }
+.inspector .whisper { color: var(--ink); margin-top: .75rem; }
+.onda-cabeza h2 { margin: 0; }
+#preview { color: var(--ink); background: transparent; }
+#preview:hover { background: var(--paper); }
+#btn-mic[aria-pressed="false"] { background: #006353; border-color: #006353; }
+#escucha, #estado-pipeline:not(:empty) {
+  padding: .7rem .85rem; border-radius: .5rem; background: #edf0f2;
+  font-weight: 750; margin: .85rem 0; border-inline-start: .3rem solid var(--muted);
+}
+#escucha[data-estado="active"] { background: #dcf6eb; color: #005045; border-color: currentColor; }
+#escucha:not([data-estado="off"], [data-estado="active"], [data-estado="pending"]) {
+  background: #fff0da; color: #783400; border-color: currentColor;
+}
+#alerta-destino, #alerta-ticket, .facil, .inspector { overflow-wrap: anywhere; min-width: 0; }
+.alerta { justify-content: safe center; }
+.alerta > * { flex-shrink: 0; max-width: 100%; }
+#alerta-destino { font-size: clamp(2rem, 10vw, 7rem); line-height: 1.08; }
+.facil { font-size: 1.3rem; }
+@media (max-width: 560px) {
+  .barra, .tabs, main, .pie { padding-inline: .75rem; }
+  .barra, .tabs { flex-wrap: wrap; }
+  .tabs [role="tab"] { padding-inline: .45rem; flex: 1; }
+  #btn-mic, #preview, .fila-frase button { width: 100%; }
+  .inspector dl { grid-template-columns: minmax(0, 1fr); }
+  .simulador { grid-template-columns: minmax(0, 1fr); }
 }

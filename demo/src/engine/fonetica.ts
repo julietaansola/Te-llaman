@@ -58,27 +58,78 @@ export function similitudCadenas(a: string, b: string): number {
   return 1 - distanciaLevenshtein(a, b) / m
 }
 
+/**
+ * Juan/Juana, Martín/Martina, María/Mario, Paula/Paulo, Andrés/Andrea.
+ * No es un error de ASR: son otras personas. El resto de la similitud se capa.
+ */
+function colisionDeGenero(a: string, b: string): boolean {
+  if (a === b || !a || !b) return false
+  const [corto, largo] = a.length <= b.length ? [a, b] : [b, a]
+  if (largo.startsWith(corto)) {
+    const extra = largo.slice(corto.length)
+    if (extra === 'a' || extra === 'o' || extra === 's') return true
+  }
+  if (a.length === b.length && a.slice(0, -1) === b.slice(0, -1)) {
+    const ua = a.at(-1)!
+    const ub = b.at(-1)!
+    const clase = (c: string) => ('ao'.includes(c) ? 'vocal' : c === 's' ? 's' : '')
+    if (clase(ua) && clase(ub) && ua !== ub) return true
+  }
+  if (a.length === b.length && a.length > 3 && a.slice(0, -2) === b.slice(0, -2)) {
+    const sa = a.slice(-2)
+    const sb = b.slice(-2)
+    if ((sa === 'ea' && sb === 'es') || (sa === 'es' && sb === 'ea')) return true
+  }
+  return false
+}
+
+function puntajeAlineado(pares: [string, string][], divisor: number): number {
+  let s = 0
+  let genero = false
+  for (const [a, b] of pares) {
+    if (colisionDeGenero(a, b)) genero = true
+    s += similitudCadenas(a, b)
+  }
+  const score = s / divisor
+  return genero ? Math.min(score, 0.74) : score
+}
+
 function similitudTokens(perfil: string[], oido: string[]): number {
   if (!perfil.length || !oido.length) return 0
   const n = perfil.length
   const m = oido.length
+  // "Ana" no es "Ana María": un perfil de una sola palabra no absorbe un nombre más largo.
+  if (n === 1 && m > 1) return similitudCadenas(perfil[0]!, oido[0]!) / m
   if (m >= n) {
     let best = 0
     for (let i = 0; i <= m - n; i++) {
-      let s = 0
-      for (let k = 0; k < n; k++) s += similitudCadenas(perfil[k]!, oido[i + k]!)
-      best = Math.max(best, s / n)
+      const pares: [string, string][] = []
+      for (let k = 0; k < n; k++) pares.push([perfil[k]!, oido[i + k]!])
+      best = Math.max(best, puntajeAlineado(pares, n))
     }
     return best
   }
-  let s = 0
-  for (let k = 0; k < n; k++) s += k < m ? similitudCadenas(perfil[k]!, oido[k]!) : 0
-  return s / n
+  const pares: [string, string][] = []
+  for (let k = 0; k < m; k++) pares.push([perfil[k]!, oido[k]!])
+  return puntajeAlineado(pares, n)
+}
+
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los'])
+
+/** Saca "de/del/la" y la "y" fonética del medio. Conserva "De León" y la inicial "J Pérez". */
+function sinParticulas(tokens: string[]): string[] {
+  if (tokens.length < 2) return tokens
+  const filtrados = tokens.filter((t, i) => {
+    if (PARTICULAS.has(t)) return i === 0 && tokens.length === 2
+    if (t === 'j' && i > 0 && i < tokens.length - 1) return false
+    return true
+  })
+  return filtrados.length ? filtrados : tokens
 }
 
 /** Similitud 0..1 entre dos nombres, ya con yeísmo, seseo y j/y unificados. */
 export function similitudNombre(perfil: string, oido: string): number {
-  const a = normalizarFonetica(perfil).split(' ').filter(Boolean)
-  const b = normalizarFonetica(oido).split(' ').filter(Boolean)
+  const a = sinParticulas(normalizarFonetica(perfil).split(' ').filter(Boolean))
+  const b = sinParticulas(normalizarFonetica(oido).split(' ').filter(Boolean))
   return similitudTokens(a, b)
 }

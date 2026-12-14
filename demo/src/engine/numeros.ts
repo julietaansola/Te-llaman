@@ -1,7 +1,7 @@
 // Números hablados en español (y los equivalentes en inglés que usa la demo).
 // "catorce" → 14, "veintiuno" → 21, "ciento cuatro" → 104, "a catorce" → "A-14".
 
-import { quitarAcentos } from './fonetica.ts'
+import { normalizarFonetica, quitarAcentos } from './fonetica.ts'
 
 const UNIDADES: Record<string, number> = {
   cero: 0, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9,
@@ -25,6 +25,38 @@ const DECENAS: Record<string, number> = {
 
 const DECENAS_INGLES = new Set(['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'])
 
+const PEGAMENTO = new Set(['y', 'and', 'a', 'an', 'e', 'o', 'u'])
+
+/** Clave fonética → palabra del diccionario. Solo si no choca con otro valor. */
+const FONETICA_A_PALABRA = new Map<string, string>()
+const VALOR_DE_PALABRA = new Map<string, number>()
+
+function registrarNumero(palabra: string, valor: number) {
+  VALOR_DE_PALABRA.set(palabra, valor)
+  const fon = normalizarFonetica(palabra)
+  const previa = FONETICA_A_PALABRA.get(fon)
+  if (!previa) {
+    FONETICA_A_PALABRA.set(fon, palabra)
+    return
+  }
+  const valorPrevio = VALOR_DE_PALABRA.get(previa)
+  if (valorPrevio !== undefined && valorPrevio !== valor) {
+    throw new Error(`clave fonética compartida: ${previa}=${valorPrevio} y ${palabra}=${valor}`)
+  }
+}
+
+function canon(t: string): string {
+  if (PEGAMENTO.has(t) || VALOR_DE_PALABRA.has(t) || t === 'cien' || t === 'hundred') return t
+  return FONETICA_A_PALABRA.get(normalizarFonetica(t)) ?? t
+}
+
+function pal(tokens: string[], i: number): string {
+  const t = tokens[i]
+  if (!t) return ''
+  if (/^\d+$/.test(t)) return t
+  return canon(t)
+}
+
 const CENTENAS: Record<string, number> = {
   ciento: 100,
   doscientos: 200, doscientas: 200,
@@ -36,6 +68,13 @@ const CENTENAS: Record<string, number> = {
   ochocientos: 800, ochocientas: 800,
   novecientos: 900, novecientas: 900,
 }
+
+for (const [palabra, valor] of Object.entries(UNIDADES)) registrarNumero(palabra, valor)
+for (const [palabra, valor] of Object.entries(ESPECIALES)) registrarNumero(palabra, valor)
+for (const [palabra, valor] of Object.entries(DECENAS)) registrarNumero(palabra, valor)
+for (const [palabra, valor] of Object.entries(CENTENAS)) registrarNumero(palabra, valor)
+registrarNumero('cien', 100)
+registrarNumero('hundred', 100)
 
 export interface TramoNumero {
   desde: number
@@ -54,18 +93,35 @@ export function tokenizarNorm(frase: string): string[] {
   return quitarAcentos(frase).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
 }
 
+function puedeEmpezarResto(t: string | undefined): boolean {
+  if (!t) return false
+  const c = canon(t)
+  return UNIDADES[c] !== undefined || ESPECIALES[c] !== undefined || DECENAS[c] !== undefined || c === 'un' || c === 'una'
+}
+
+/** "diez y seis" = 16, "veinte y uno" = 21. No consume la "y" si lo que sigue no es una unidad. */
+function sumaConY(tokens: string[], idx: number, base: number): { valor: number, siguiente: number } | null {
+  const conj = pal(tokens, idx)
+  if (conj !== 'y' && conj !== 'and') return null
+  const u = unidadFlexible(pal(tokens, idx + 1))
+  if (u === null || u < 1 || u > 9) return null
+  const decenaRedonda = base === 10 || base === 20 || (base >= 30 && base < 100 && base % 10 === 0)
+  if (!decenaRedonda) return null
+  return { valor: base + u, siguiente: idx + 2 }
+}
+
 /** Lee un entero a partir del token i. `siguiente` es el primer token que no consumió. */
 export function parsearDesde(tokens: string[], i: number): { valor: number, siguiente: number } | null {
   if (i >= tokens.length) return null
-  const t = tokens[i]!
+  const crudo = tokens[i]!
+  if (/^\d{1,6}$/.test(crudo)) return { valor: Number(crudo), siguiente: i + 1 }
+  const t = canon(crudo)
 
-  if (/^\d{1,6}$/.test(t)) return { valor: Number(t), siguiente: i + 1 }
-
-  if ((t === 'a' || t === 'an' || UNIDADES[t] !== undefined) && tokens[i + 1] === 'hundred') {
+  if ((t === 'a' || t === 'an' || UNIDADES[t] !== undefined) && pal(tokens, i + 1) === 'hundred') {
     const mult = t === 'a' || t === 'an' ? 1 : UNIDADES[t]!
     let idx = i + 2
     let valor = mult * 100
-    if (tokens[idx] === 'and' || tokens[idx] === 'y') idx++
+    if (pal(tokens, idx) === 'and' || pal(tokens, idx) === 'y') idx++
     const resto = parsearResto(tokens, idx)
     if (resto) return { valor: valor + resto.valor, siguiente: resto.siguiente }
     return { valor, siguiente: idx }
@@ -85,8 +141,10 @@ export function parsearDesde(tokens: string[], i: number): { valor: number, sigu
     valor += 100
     idx++
     consumio = true
-    if (tokens[idx] === 'and' || tokens[idx] === 'y') idx++
   }
+
+  // "ciento y cuatro", "hundred and four"
+  if ((pal(tokens, idx) === 'y' || pal(tokens, idx) === 'and') && puedeEmpezarResto(tokens[idx + 1])) idx++
 
   const resto = parsearResto(tokens, idx)
   if (resto) return { valor: valor + resto.valor, siguiente: resto.siguiente }
@@ -96,17 +154,22 @@ export function parsearDesde(tokens: string[], i: number): { valor: number, sigu
 
 function parsearResto(tokens: string[], idx: number): { valor: number, siguiente: number } | null {
   if (idx >= tokens.length) return null
-  const t = tokens[idx]!
-  if (ESPECIALES[t] !== undefined) return { valor: ESPECIALES[t], siguiente: idx + 1 }
+  const t = pal(tokens, idx)
+  if (ESPECIALES[t] !== undefined) {
+    const extra = sumaConY(tokens, idx + 1, ESPECIALES[t])
+    if (extra) return extra
+    return { valor: ESPECIALES[t], siguiente: idx + 1 }
+  }
 
   if (DECENAS[t] !== undefined) {
     let valor = DECENAS[t]
     let j = idx + 1
-    if ((tokens[j] === 'y' || tokens[j] === 'and') && unidadFlexible(tokens[j + 1]) !== null) {
-      valor += unidadFlexible(tokens[j + 1])!
+    const conj = pal(tokens, j)
+    if ((conj === 'y' || conj === 'and') && unidadFlexible(pal(tokens, j + 1)) !== null) {
+      valor += unidadFlexible(pal(tokens, j + 1))!
       j += 2
-    } else if (DECENAS_INGLES.has(t) && UNIDADES[tokens[j]!] !== undefined) {
-      valor += UNIDADES[tokens[j]!]!
+    } else if (DECENAS_INGLES.has(t) && UNIDADES[pal(tokens, j)] !== undefined) {
+      valor += UNIDADES[pal(tokens, j)]!
       j++
     }
     return { valor, siguiente: j }
