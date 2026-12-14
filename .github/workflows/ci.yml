@@ -11,6 +11,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      - run: npm run bench:ci
       - run: npm run typecheck
       - run: npm run build
         env:

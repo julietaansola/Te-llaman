@@ -155,6 +155,8 @@ flowchart TD
 
 Whisper en WASM/WebGPU está descrito como plugin (`EdgeAsrPlugin`, modelo ONNX local, por ejemplo `@huggingface/transformers` en WebGPU). No viaja en el bundle: la página tiene que abrir al instante y no bajar pesos de un tercero. El audio de ese plugin se copiaría a memoria WASM y se borraría al terminar.
 
+El benchmark de llamados con ruido de sala generado (sin grabaciones de personas) está en [docs/benchmark-salas.md](docs/benchmark-salas.md).
+
 ### English
 
 Static site in `demo/`, separate from the Next.js app. It does not share routes with Amplify and it does not touch Postgres.
