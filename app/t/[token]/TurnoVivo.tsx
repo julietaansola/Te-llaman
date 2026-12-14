@@ -20,12 +20,14 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
   const [avisos, setAvisos] = useState<EstadoAvisos>('sin-activar')
   const [sonido, setSonido] = useState(false)
   const [parpadeo, setParpadeo] = useState(true)
+  const [reducido, setReducido] = useState(false)
   const [alertaAbierta, setAlertaAbierta] = useState(inicial.estado === 'llamado' && !inicial.confirmado_at && !inicial.vencido)
   const llamadosVistos = useRef(inicial.llamados)
   const audio = useRef<AudioContext | null>(null)
   const repetir = useRef<ReturnType<typeof setInterval> | null>(null)
   const wakeLock = useRef<{ release(): Promise<void> } | null>(null)
   const botonVoy = useRef<HTMLButtonElement>(null)
+  const dialogoRef = useRef<HTMLDivElement>(null)
 
   // ---------- Aviso: vibración, sonido y título que titila, hasta que la persona confirme ----------
   const pitido = useCallback(() => {
@@ -65,7 +67,62 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
   }, [detenerAviso, pitido, sonido, turno.box])
 
   useEffect(() => () => detenerAviso(), [detenerAviso])
-  useEffect(() => { if (alertaAbierta) botonVoy.current?.focus() }, [alertaAbierta])
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const aplicar = () => {
+      setReducido(mq.matches)
+      if (mq.matches) setParpadeo(false)
+    }
+    aplicar()
+    mq.addEventListener('change', aplicar)
+    return () => mq.removeEventListener('change', aplicar)
+  }, [])
+
+  useEffect(() => {
+    if (!alertaAbierta) return
+    const dialogo = dialogoRef.current
+    if (!dialogo) return
+    const inertidos: HTMLElement[] = []
+    const caminar = (padre: Element) => {
+      for (const hijo of padre.children) {
+        if (!(hijo instanceof HTMLElement)) continue
+        if (hijo === dialogo) continue
+        if (hijo.contains(dialogo)) caminar(hijo)
+        else if (!hijo.inert) {
+          hijo.inert = true
+          inertidos.push(hijo)
+        }
+      }
+    }
+    caminar(document.body)
+    botonVoy.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setParpadeo(false)
+        return
+      }
+      if (e.key !== 'Tab') return
+      const focos = [...dialogo.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]')]
+      if (!focos.length) return
+      const primero = focos[0]!
+      const ultimo = focos[focos.length - 1]!
+      const activo = document.activeElement
+      if (e.shiftKey && (activo === primero || !dialogo.contains(activo))) {
+        e.preventDefault()
+        ultimo.focus()
+      } else if (!e.shiftKey && (activo === ultimo || !dialogo.contains(activo))) {
+        e.preventDefault()
+        primero.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      for (const el of inertidos) el.inert = false
+    }
+  }, [alertaAbierta])
 
   // ---------- Consulta periódica: funciona siempre, con o sin push ----------
   const consultar = useCallback(async () => {
@@ -179,15 +236,15 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
   return (
     <div className="contenedor angosto ticket">
       {alertaAbierta && turno.estado === 'llamado' && (
-        <div className={`llamado-pantalla ${parpadeo ? 'parpadea' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="t-llamado" aria-describedby="t-box">
+        <div ref={dialogoRef} className={`llamado-pantalla ${parpadeo ? 'parpadea' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="t-llamado" aria-describedby="t-box">
           <p className="titulo" id="t-llamado">¡TE LLAMAN!</p>
           <p style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0 }}>Andá a</p>
           <p className="box" id="t-box">{turno.box}</p>
           <p style={{ fontSize: '1.4rem', fontWeight: 700 }}>Turno {turno.numero}{turno.llamados > 1 ? ` · te llamaron ${turno.llamados} veces` : ''}</p>
-          <button ref={botonVoy} className="boton grande" type="button" onClick={voy}>Voy en camino</button>
-          <p><button className="boton" type="button" style={{ minHeight: 44, fontSize: '1rem' }} onClick={() => setParpadeo((p) => !p)} aria-pressed={!parpadeo}>
+          <button ref={botonVoy} className="boton grande" type="button" onClick={voy} aria-label={`Voy en camino a ${turno.box || 'el mostrador'}, turno ${turno.numero}`}>Voy en camino</button>
+          {!reducido && <p><button className="boton" type="button" style={{ minHeight: 52, fontSize: '1rem' }} onClick={() => setParpadeo((p) => !p)} aria-pressed={parpadeo}>
             {parpadeo ? 'Dejar de parpadear' : 'Volver a parpadear'}
-          </button></p>
+          </button></p>}
         </div>
       )}
 

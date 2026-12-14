@@ -83,7 +83,7 @@ footer.pie { margin-top: 3rem; border-top: 2px solid var(--fondo-2); color: var(
 .turno .acciones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
 .etiqueta { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-size: .9rem; font-weight: 700; border: 2px solid currentColor; }
 .etiqueta.visual { color: var(--marca); }
-.etiqueta.estado-llamado { color: #7a5b00; background: var(--alerta); border-color: var(--alerta); }
+.etiqueta.estado-llamado { color: #5e4600; background: var(--alerta); border-color: var(--alerta); }
 @media (prefers-color-scheme: dark) { .etiqueta.estado-llamado { color: #000; } }
 
 /* Turno de la persona que espera */
@@ -117,5 +117,5 @@ footer.pie { margin-top: 3rem; border-top: 2px solid var(--fondo-2); color: var(
   .cartel h1 { font-size: 2.6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .llamado-pantalla.parpadea { animation-duration: 2s; }
+  .llamado-pantalla.parpadea { animation: none; }
 }
