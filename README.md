@@ -141,6 +141,18 @@ El texto —del simulador, o del reconocimiento del navegador solo si existe `pr
 4. Decisión `MATCH` o `IGNORED`. Un llamado a otra persona no hace vibrar el celular.
 5. Alerta de lectura fácil, determinista, en español claro, español, inglés y portugués.
 
+```mermaid
+flowchart TD
+  mic[Micrófono] --> vad[VAD en el dispositivo]
+  vad --> drop[Cada frame se mide y se descarta]
+  sim[Simulador] --> texto[Texto en el dispositivo]
+  asr["Web Speech, solo si existe processLocally"] --> texto
+  texto --> match[Números, fonética rioplatense, destino]
+  match --> decision{MATCH}
+  decision -->|sí| alerta[Vibración y pantalla]
+  decision -->|no| silencio[El celular sigue en silencio]
+```
+
 Whisper en WASM/WebGPU está descrito como plugin (`EdgeAsrPlugin`, modelo ONNX local, por ejemplo `@huggingface/transformers` en WebGPU). No viaja en el bundle: la página tiene que abrir al instante y no bajar pesos de un tercero. El audio de ese plugin se copiaría a memoria WASM y se borraría al terminar.
 
 ### English
@@ -202,9 +214,19 @@ npm run typecheck
 
 Los cambios de esquema van en un archivo nuevo de `migrations/` (`aws amplifygen3 local migration create --description "..."`): nunca se edita una migración ya aplicada.
 
+## Limitaciones
+
+El matcher es una heurística, no un producto médico. Nombres parecidos, diminutivos y una letra de serie que no se pronunció pueden coincidir o dejar pasar un llamado. Si el nombre completo coincide y el número no, la demo trata el número como un error del reconocedor y avisa igual. Un turno sin letra puede coincidir con el mismo número oído con letra.
+
+La demo no baja Whisper. El micrófono solo transcribe si el navegador expone `processLocally`; si no, muestra el nivel de voz y no enciende un motor que podría subir audio. `connect-src 'none'` impide conexiones, no impide que la persona siga un enlace a GitHub.
+
+En iPhone, el push con la pantalla bloqueada exige agregar el sitio a la pantalla de inicio. No hay Lengua de Señas Argentina. La demo de GitHub Pages no habla con la app Next.js ni con Postgres.
+
+**In English.** The matcher is a heuristic, not a medical device. Similar names, diminutives, and a series letter that was not spoken can false-match or miss a call. A full-name match with a different spoken number is treated as a recognizer error and still alerts. The demo does not download Whisper. The microphone transcribes only when the browser exposes `processLocally`; otherwise it shows the level and leaves any engine that might upload audio switched off. `connect-src 'none'` blocks connections; it does not block a person from following the GitHub link. On iPhone, lock-screen push requires Add to Home Screen. There is no Argentine Sign Language yet. The GitHub Pages demo does not talk to the Next.js app or to Postgres.
+
 ## Contribuir
 
-Se aceptan issues y pull requests. Ideas que harían falta: aviso por WhatsApp o SMS para quien no tiene datos móviles, extensiones de navegador para sistemas de turnos web, y una versión con Lengua de Señas Argentina.
+Se aceptan issues y pull requests. El detalle de cómo correr las pruebas y qué no puede entrar en la demo está en [CONTRIBUTING.md](CONTRIBUTING.md). Ideas que harían falta: aviso por WhatsApp o SMS para quien no tiene datos móviles, extensiones de navegador para sistemas de turnos web, y una versión con Lengua de Señas Argentina.
 
 ## Licencia
 
