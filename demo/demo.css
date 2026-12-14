@@ -192,8 +192,19 @@ meter { flex: 1 1 160px; height: 28px; width: 100%; }
   .alerta { background: #ffd400; color: #000; }
   .alerta #btn-vi { background: #000; color: #ffd400; }
 }
+.sub-tamano { display: flex; gap: .4rem; }
+.sub-tamano button { min-width: 48px; min-height: 48px; background: #fff; color: #14202b; }
+.subtitulos {
+  min-height: 6.5rem; max-height: 16rem; overflow: auto;
+  background: #fffdf8; color: #14202b; border: 2px solid #14202b;
+  padding: .75rem .9rem; font-size: 1.15rem; line-height: 1.45;
+}
+.subtitulos p { margin: 0 0 .55rem; }
+.subtitulos p.coincide { background: #ffd400; color: #000; padding: .35rem .5rem; font-weight: 700; }
+.subtitulos .marca-turno { font-weight: 800; }
 @media (forced-colors: active) {
   :focus-visible { outline: 3px solid CanvasText; }
+  .subtitulos p.coincide { outline: 2px solid CanvasText; }
 }
 
 /* La escucha y los ejemplos tienen el mismo orden de lectura en ambas vistas. */

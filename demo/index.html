@@ -74,6 +74,22 @@
               <p id="vad-lectura"></p>
               </details>
             </section>
+            <section class="tarjeta" aria-labelledby="sub-titulo">
+              <div class="onda-cabeza">
+                <h2 id="sub-titulo" data-i18n="capTitle">Subtítulos del anuncio</h2>
+                <div class="sub-tamano" role="group" aria-labelledby="sub-tamano-label">
+                  <span id="sub-tamano-label" class="visualmente-oculto" data-i18n="capSize">Tamaño del texto</span>
+                  <button type="button" id="sub-menor" data-i18n-aria="capSmaller" aria-label="Achicar subtítulos">A−</button>
+                  <button type="button" id="sub-mayor" data-i18n-aria="capLarger" aria-label="Agrandar subtítulos">A+</button>
+                </div>
+              </div>
+              <p class="ayuda" data-i18n="capHelp">El texto se arma en este dispositivo y no se guarda al salir.</p>
+              <div id="subtitulos" class="subtitulos" role="log" aria-live="polite" aria-relevant="additions text" aria-atomic="false" tabindex="0" aria-labelledby="sub-titulo"></div>
+              <div class="fila-frase">
+                <button type="button" id="sub-pausa" aria-pressed="false" data-i18n="capPause">Pausar subtítulos</button>
+                <button type="button" id="sub-borrar" data-i18n="capClear">Borrar historial</button>
+              </div>
+            </section>
           </div>
           <div class="columna">
             <section class="tarjeta" aria-labelledby="sim-titulo">

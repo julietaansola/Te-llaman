@@ -128,6 +128,18 @@ const es = {
   esName: 'Español',
   enName: 'English',
   ptName: 'Português',
+  capTitle: 'Subtítulos del anuncio',
+  capSize: 'Tamaño del texto',
+  capSmaller: 'Achicar subtítulos',
+  capLarger: 'Agrandar subtítulos',
+  capHelp: 'El texto se arma en este dispositivo y no se guarda al salir.',
+  capPause: 'Pausar subtítulos',
+  capResume: 'Reanudar subtítulos',
+  capClear: 'Borrar historial',
+  capEmpty: 'Cuando anuncien un turno, el texto aparece acá.',
+  capYours: 'Es tu turno',
+  capCleared: 'Historial de subtítulos borrado.',
+  asrPlugin: 'Plugin de ASR local. El audio no se envía.',
 }
 
 const en: { [K in keyof typeof es]: string } = {
@@ -260,6 +272,18 @@ const en: { [K in keyof typeof es]: string } = {
   esName: 'Español',
   enName: 'English',
   ptName: 'Português',
+  capTitle: 'Live captions',
+  capSize: 'Text size',
+  capSmaller: 'Smaller captions',
+  capLarger: 'Larger captions',
+  capHelp: 'The text is produced on this device and is not kept after you leave.',
+  capPause: 'Pause captions',
+  capResume: 'Resume captions',
+  capClear: 'Clear history',
+  capEmpty: 'When a turn is announced, the text shows up here.',
+  capYours: 'This is your turn',
+  capCleared: 'Caption history cleared.',
+  asrPlugin: 'Local ASR plugin. Audio is not uploaded.',
 }
 
 export const mensajes = { es, en }
