@@ -13,7 +13,7 @@ function listo(): boolean {
 }
 
 export function clavePublicaPush(): string | null {
-  return process.env.VAPID_PUBLIC_KEY || null
+  return listo() ? process.env.VAPID_PUBLIC_KEY! : null
 }
 
 export interface AvisoPush {

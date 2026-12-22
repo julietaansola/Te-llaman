@@ -1,0 +1,22 @@
+name: Verificar confirmaciones en Postgres
+on:
+  pull_request:
+    paths: ['migrations/**', 'test/confirmacion.sql', '.github/workflows/turnos.yml']
+permissions:
+  contents: read
+jobs:
+  confirmar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-test
+        ports: ['5432:5432']
+        options: --health-cmd="pg_isready -U postgres" --health-interval=3s --health-timeout=3s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -h localhost -U postgres -d postgres -f test/confirmacion.sql
+        env:
+          PGPASSWORD: local-test

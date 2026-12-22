@@ -46,7 +46,7 @@ export type Accion = 'llamar' | 'atendido' | 'ausente' | 'volver'
  * Cambia el estado de un turno como el personal (RLS garantiza que sea de su sede).
  * Al llamar, además manda el aviso push al celular de la persona.
  */
-export async function aplicarAccion(db: Db, sede: Sede, turnoId: string, accion: Accion, box: string) {
+export async function aplicarAccion(db: Db, sede: Sede, turnoId: string, accion: Accion, box: string, soloEnEspera = false) {
   const ahora = new Date().toISOString()
   const { data: actual, error: e0 } = await db.from('turnos').select('id,numero,estado,llamados')
     .eq('id', turnoId).eq('sede_id', sede.id).maybeSingle()
@@ -56,6 +56,7 @@ export async function aplicarAccion(db: Db, sede: Sede, turnoId: string, accion:
   let cambios: Record<string, unknown>
   switch (accion) {
     case 'llamar':
+      if (soloEnEspera && actual.estado !== 'esperando') return { ok: false as const, motivo: 'conflicto' }
       if (!box) return { ok: false as const, motivo: 'falta_box' }
       if (!['esperando', 'llamado', 'ausente'].includes(actual.estado)) return { ok: false as const, motivo: 'estado' }
       cambios = { estado: 'llamado', box, llamados: actual.llamados + 1, llamado_at: ahora, finalizado_at: null }
@@ -68,14 +69,20 @@ export async function aplicarAccion(db: Db, sede: Sede, turnoId: string, accion:
       cambios = { estado: 'esperando', box: null, finalizado_at: null }
       break
   }
-  const { error } = await db.from('turnos').update(cambios).eq('id', turnoId).eq('sede_id', sede.id)
+  // Evitar que dos mostradores escriban la misma revisión y envíen dos avisos.
+  const { data: escrito, error } = await db.from('turnos').update(cambios)
+    .eq('id', turnoId).eq('sede_id', sede.id).eq('estado', actual.estado)
+    .eq('llamados', actual.llamados).select('id').maybeSingle()
   if (error) throw new Error(`accion: ${error.code}`)
+
+  if (!escrito) return { ok: false as const, motivo: 'conflicto' }
 
   let push: string = 'apagado'
   if (accion === 'llamar') {
     // La suscripción push no es visible para el personal (grant por columnas): la lee el servidor.
     const admin = adminDb()
-    const { data: t } = await admin.from('turnos').select('token,push_sub').eq('id', turnoId).maybeSingle()
+    const { data: t } = await admin.from('turnos').select('token,push_sub')
+      .eq('id', turnoId).eq('estado', 'llamado').eq('llamados', actual.llamados + 1).maybeSingle()
     if (t?.push_sub) {
       push = await enviarPush(t.push_sub, {
         titulo: `¡Te llaman! Turno ${actual.numero}`,

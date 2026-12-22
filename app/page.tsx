@@ -19,7 +19,7 @@ export default function Inicio() {
         </div>
         <div className="dato" role="listitem">
           <span className="valor" aria-hidden="true">3</span>
-          <strong>Cuando te llaman,</strong> el celular vibra, la pantalla destella y te dice en grande: <em>“Andá al Box 3”</em>.
+          <strong>Cuando te llaman,</strong> la pantalla te indica el destino en grande. Si el dispositivo lo permite, también vibra. Por ejemplo, <em>“Andá al Box 3”</em>.
         </div>
       </div>
       <h2>¿Trabajás en una sala de espera?</h2>
@@ -33,7 +33,7 @@ export default function Inicio() {
       </div>
       <h2>Accesible desde el diseño</h2>
       <ul>
-        <li>Aviso visual y por vibración, además del sonido. El destello es de una vez por segundo, por debajo del límite seguro.</li>
+        <li>Aviso visual, vibración en dispositivos compatibles y sonido opcional. Podés apagar el destello.</li>
         <li>Letra grande, alto contraste y modo oscuro automático. Funciona con lector de pantalla.</li>
         <li>No pedimos nombre ni documento. El número es tuyo y nadie más ve tus datos.</li>
       </ul>

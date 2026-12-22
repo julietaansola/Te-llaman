@@ -1,3 +1,4 @@
+import { intentoVigente } from '@/lib/avisos'
 import { NextResponse } from 'next/server'
 import { cancelarTurno, confirmarTurno, guardarSuscripcion, turnoPorToken } from '@/lib/turnos'
 
@@ -33,14 +34,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     const turno = await turnoPorToken(token)
     if (!turno) return NextResponse.json({ error: 'no_encontrado' }, { status: 404 })
     if (turno.vencido) return NextResponse.json({ error: 'vencido' }, { status: 409 })
-    const body = (await req.json().catch(() => ({}))) as { accion?: string; sub?: unknown }
+    const body = (await req.json().catch(() => ({}))) as { accion?: string; sub?: unknown; intento?: unknown }
     switch (body.accion) {
-      case 'confirmar': await confirmarTurno(token); break
+      case 'confirmar':
+        if (turno.estado !== 'llamado' || !intentoVigente(body.intento, turno.llamados) ||
+            !(await confirmarTurno(token, turno.llamados))) {
+          return NextResponse.json({ error: 'llamado_cambio' }, { status: 409 })
+        }
+        break
       case 'cancelar': await cancelarTurno(token); break
       case 'push': {
         if (!suscripcionValida(body.sub)) return NextResponse.json({ error: 'suscripcion_invalida' }, { status: 400 })
         const { endpoint, keys } = body.sub
-        await guardarSuscripcion(token, { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } })
+        if (!(await guardarSuscripcion(token, { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } }))) {
+          return NextResponse.json({ error: 'turno_inactivo' }, { status: 409 })
+        }
         break
       }
       default: return NextResponse.json({ error: 'pedido_invalido' }, { status: 400 })

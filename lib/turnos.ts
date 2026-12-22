@@ -61,10 +61,15 @@ export async function turnoPorToken(token: string): Promise<TurnoPublico | null>
 }
 
 /** La persona tocó "Voy en camino": registra cuánto tardó en enterarse (la métrica central). */
-export async function confirmarTurno(token: string) {
-  const { error } = await adminDb().from('turnos').update({ confirmado_at: new Date().toISOString() })
-    .eq('token', token).eq('estado', 'llamado').is('confirmado_at', null)
+export async function confirmarTurno(token: string, intento: number) {
+  const { data, error } = await adminDb().from('turnos').update({ confirmado_at: new Date().toISOString() })
+    .eq('token', token).eq('estado', 'llamado').eq('llamados', intento).is('confirmado_at', null)
+    .select('numero').maybeSingle()
   if (error) throw new Error(`confirmar: ${error.code}`)
+  if (data) return true
+  // Un reintento de red de la misma confirmación es idempotente.
+  const t = await turnoPorToken(token)
+  return t?.estado === 'llamado' && t.llamados === intento && !!t.confirmado_at
 }
 
 export async function cancelarTurno(token: string) {
@@ -74,9 +79,10 @@ export async function cancelarTurno(token: string) {
 }
 
 export async function guardarSuscripcion(token: string, sub: unknown) {
-  const { error } = await adminDb().from('turnos').update({ push_sub: sub }).eq('token', token)
-    .in('estado', ['esperando', 'llamado'])
+  const { data, error } = await adminDb().from('turnos').update({ push_sub: sub }).eq('token', token)
+    .in('estado', ['esperando', 'llamado']).select('numero').maybeSingle()
   if (error) throw new Error(`push: ${error.code}`)
+  return !!data
 }
 
 /** Para la pantalla pública de la sala: solo número y box, nunca nombres. */
