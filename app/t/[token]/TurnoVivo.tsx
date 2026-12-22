@@ -1,5 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { vincularAvisos } from '@/lib/avisos'
 import type { TurnoPublico } from '@/lib/types'
 
 const CADA_MS = 3000
@@ -22,6 +23,11 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
   const [parpadeo, setParpadeo] = useState(true)
   const [reducido, setReducido] = useState(false)
   const [alertaAbierta, setAlertaAbierta] = useState(inicial.estado === 'llamado' && !inicial.confirmado_at && !inicial.vencido)
+  const [errorConfirmacion, setErrorConfirmacion] = useState('')
+  const [confirmando, setConfirmando] = useState(false)
+  const ultimaConsulta = useRef(0)
+  const aplicada = useRef(0)
+  const ultimaVinculacion = useRef(0)
   const llamadosVistos = useRef(inicial.llamados)
   const audio = useRef<AudioContext | null>(null)
   const repetir = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -52,7 +58,7 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
     document.title = 'Mi número · Te llaman'
   }, [])
 
-  const dispararAviso = useCallback(() => {
+  const dispararAviso = useCallback((box: string | null) => {
     detenerAviso()
     setAlertaAbierta(true)
     let alterna = false
@@ -60,11 +66,11 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
       navigator.vibrate?.(PATRON_VIBRACION)
       if (sonido) pitido()
       alterna = !alterna
-      document.title = alterna ? '🔔 ¡TE LLAMAN!' : `Andá a ${turno.box ?? 'atención'}`
+      document.title = alterna ? '🔔 ¡TE LLAMAN!' : `Andá a ${box ?? 'atención'}`
     }
     pulso()
     repetir.current = setInterval(pulso, 3500)
-  }, [detenerAviso, pitido, sonido, turno.box])
+  }, [detenerAviso, pitido, sonido])
 
   useEffect(() => () => detenerAviso(), [detenerAviso])
 
@@ -126,20 +132,28 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
 
   // ---------- Consulta periódica: funciona siempre, con o sin push ----------
   const consultar = useCallback(async () => {
+    const consulta = ++ultimaConsulta.current
     try {
       const r = await fetch(`/api/turno/${token}`, { cache: 'no-store' })
       if (!r.ok) throw new Error(String(r.status))
       const nuevo = (await r.json()) as TurnoPublico
+      if (consulta <= aplicada.current || nuevo.llamados < llamadosVistos.current) return
+      aplicada.current = consulta
       setSinConexion(false)
       setTurno(nuevo)
       if (nuevo.vencido) { detenerAviso(); setAlertaAbierta(false); return }
-      if (nuevo.estado === 'llamado' && nuevo.llamados > llamadosVistos.current) {
-        llamadosVistos.current = nuevo.llamados
-        dispararAviso()
+      const nuevoIntento = nuevo.llamados > llamadosVistos.current
+      llamadosVistos.current = nuevo.llamados
+      if (nuevo.estado !== 'llamado' || nuevo.confirmado_at) {
+        detenerAviso()
+        setAlertaAbierta(false)
+        setErrorConfirmacion('')
+      } else if (nuevoIntento) {
+        setErrorConfirmacion('')
+        dispararAviso(nuevo.box)
       }
-      if (nuevo.estado !== 'llamado') { detenerAviso(); setAlertaAbierta(false) }
     } catch {
-      setSinConexion(true)
+      if (consulta > aplicada.current) setSinConexion(true)
     }
   }, [token, dispararAviso, detenerAviso])
 
@@ -154,7 +168,7 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
   }, [consultar])
 
   // Si al abrir ya estaba llamado y sin confirmar, avisamos de entrada.
-  useEffect(() => { if (!inicial.vencido && inicial.estado === 'llamado' && !inicial.confirmado_at) dispararAviso() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!inicial.vencido && inicial.estado === 'llamado' && !inicial.confirmado_at) dispararAviso(inicial.box) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- Pantalla encendida mientras espera (si el navegador lo permite) ----------
   useEffect(() => {
@@ -169,43 +183,82 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
     return () => { document.removeEventListener('visibilitychange', pedir); wakeLock.current?.release().catch(() => {}) }
   }, [turno.estado, turno.vencido])
 
-  // ---------- Activar avisos (push + sonido). Requiere un toque de la persona. ----------
-  useEffect(() => {
-    const ua = navigator.userAgent
-    const esIphone = /iPhone|iPad|iPod/.test(ua) && !/CriOS|FxiOS/.test(ua)
-    const instalada = matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && clavePush) setAvisos('activos')
-    else if (esIphone && !instalada) setAvisos('iphone-instalar')
-  }, [clavePush])
+  const vincular = useCallback(async (crear: boolean) => {
+    const pedido = ++ultimaVinculacion.current
+    if (!clavePush || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      setAvisos('solo-pantalla')
+      return
+    }
+    const resultado = await vincularAvisos(async () => {
+      if (crear) await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+      const reg = crear ? await navigator.serviceWorker.ready : await navigator.serviceWorker.getRegistration('/')
+      if (!reg) return null
+      const sub = await reg.pushManager.getSubscription()
+      if (!crear || (sub && (sub.expirationTime === null || sub.expirationTime > Date.now()))) return sub
+      if (sub) await sub.unsubscribe()
+      return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlABytes(clavePush) })
+    }, async (sub) => {
+      if (pedido !== ultimaVinculacion.current) return false
+      const r = await fetch(`/api/turno/${token}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ accion: 'push', sub }),
+      })
+      return r.ok && (await r.json()).ok === true
+    })
+    if (pedido === ultimaVinculacion.current) setAvisos(resultado)
+  }, [clavePush, token])
 
-  async function activarAvisos() {
-    // El sonido necesita un toque para poder sonar después.
+  useEffect(() => {
+    const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    const instalada = matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone
+    setAvisos('sin-activar')
+    if (!clavePush) setAvisos('solo-pantalla')
+    else if (esIphone && !instalada) setAvisos('iphone-instalar')
+    else if (typeof Notification === 'undefined') setAvisos('solo-pantalla')
+    else if (Notification.permission === 'granted') void vincular(false)
+    else if (Notification.permission === 'denied') setAvisos('denegados')
+    return () => { ultimaVinculacion.current++ }
+  }, [clavePush, vincular])
+
+  async function activarSonido() {
     try {
-      audio.current ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
+      audio.current ??= new AudioContext()
       await audio.current.resume()
       setSonido(true)
-    } catch { /* sin audio */ }
-    navigator.vibrate?.(200) // prueba corta: así la persona sabe que vibra
-    if (!clavePush || !('serviceWorker' in navigator) || !('PushManager' in window)) { setAvisos('solo-pantalla'); return }
+      pitido()
+    } catch { setSonido(false) }
+  }
+
+  async function activarAvisos() {
+    navigator.vibrate?.(200)
     try {
-      const permiso = await Notification.requestPermission()
-      if (permiso !== 'granted') { setAvisos('denegados'); return }
-      const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
-      await navigator.serviceWorker.ready
-      const sub = (await reg.pushManager.getSubscription()) ??
-        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlABytes(clavePush) }))
-      const r = await fetch(`/api/turno/${token}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'push', sub: sub.toJSON() }) })
-      setAvisos(r.ok ? 'activos' : 'solo-pantalla')
-    } catch {
-      setAvisos('solo-pantalla')
-    }
+      if (typeof Notification === 'undefined') { setAvisos('solo-pantalla'); return }
+      if (await Notification.requestPermission() !== 'granted') { setAvisos('denegados'); return }
+      await vincular(true)
+    } catch { setAvisos('solo-pantalla') }
   }
 
   async function voy() {
-    detenerAviso()
-    setAlertaAbierta(false)
-    await fetch(`/api/turno/${token}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'confirmar' }) }).catch(() => {})
-    consultar()
+    if (confirmando) return
+    const intento = turno.llamados
+    setConfirmando(true)
+    setErrorConfirmacion('')
+    try {
+      const r = await fetch(`/api/turno/${token}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ accion: 'confirmar', intento }),
+      })
+      if (!r.ok || !(await r.json()).ok) throw new Error()
+      if (llamadosVistos.current === intento) {
+        detenerAviso()
+        setAlertaAbierta(false)
+      }
+    } catch {
+      if (llamadosVistos.current === intento) setErrorConfirmacion('No pudimos confirmar. Revisá el destino y volvé a intentar.')
+    } finally {
+      setConfirmando(false)
+      void consultar()
+    }
   }
 
   async function cancelar() {
@@ -241,7 +294,8 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
           <p style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0 }}>Andá a</p>
           <p className="box" id="t-box">{turno.box}</p>
           <p style={{ fontSize: '1.4rem', fontWeight: 700 }}>Turno {turno.numero}{turno.llamados > 1 ? ` · te llamaron ${turno.llamados} veces` : ''}</p>
-          <button ref={botonVoy} className="boton grande" type="button" onClick={voy} aria-label={`Voy en camino a ${turno.box || 'el mostrador'}, turno ${turno.numero}`}>Voy en camino</button>
+          <button ref={botonVoy} className="boton grande" type="button" aria-disabled={confirmando} onClick={voy} aria-label={`Voy en camino a ${turno.box || 'el mostrador'}, turno ${turno.numero}`}>{confirmando ? 'Confirmando…' : 'Voy en camino'}</button>
+          {errorConfirmacion && <p role="alert">{errorConfirmacion}</p>}
           {!reducido && <p><button className="boton" type="button" style={{ minHeight: 52, fontSize: '1rem' }} onClick={() => setParpadeo((p) => !p)} aria-pressed={parpadeo}>
             {parpadeo ? 'Dejar de parpadear' : 'Volver a parpadear'}
           </button></p>}
@@ -256,7 +310,7 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
 
       {turno.estado === 'llamado' && !alertaAbierta && (
         <p className="aviso" style={{ fontSize: '1.3rem' }}>
-          {turno.confirmado_at ? <>✔ Avisaste que vas a <strong>{turno.box}</strong>.</> : <button className="boton grande" type="button" onClick={voy}>Voy en camino a {turno.box}</button>}
+          {turno.confirmado_at ? <>✔ Avisaste que vas a <strong>{turno.box}</strong>.</> : <button className="boton grande" type="button" disabled={confirmando} onClick={voy}>Voy en camino a {turno.box}</button>}
         </p>
       )}
       {sinConexion && <p className="aviso error" role="alert">Se cortó la conexión. Seguimos intentando: no cierres esta página.</p>}
@@ -264,23 +318,30 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
       {(turno.estado === 'esperando' || turno.estado === 'llamado') && (
         <div className="tarjeta" style={{ textAlign: 'left' }}>
           {avisos === 'activos' ? (
-            <p><strong>✔ Avisos activados.</strong> Te avisamos aunque bloquees el celular. Igual conviene que dejes esta página abierta.</p>
+            <p><strong>✔ Avisos vinculados a este turno.</strong> Para tener también el aviso visual, dejá esta página abierta.</p>
           ) : avisos === 'iphone-instalar' ? (
             <>
-              <p><strong>En iPhone, para que te llegue el aviso con la pantalla bloqueada:</strong> tocá <em>Compartir</em> (el cuadrado con la flecha) y después <em>Agregar a pantalla de inicio</em>. Abrí Te llaman desde ese ícono.</p>
+              <p><strong>En iPhone, para que te llegue el aviso con la pantalla bloqueada:</strong> tocá <em>Compartir</em> (el cuadrado con la flecha) y después <em>Agregar a pantalla de inicio</em>. Guardá el enlace de tu turno. Abrí la app desde el ícono y verificá que aparezca tu número.</p>
               <p>Si no, dejá esta página abierta y con la pantalla encendida: igual te avisamos acá.</p>
-              <button className="boton secundario" type="button" onClick={activarAvisos}>Activar sonido en esta página</button>
+
             </>
           ) : avisos === 'denegados' ? (
             <p>No diste permiso para notificaciones. Dejá esta página abierta: cuando te llamen, la pantalla destella{('vibrate' in navigator) ? ' y el celular vibra' : ''}.</p>
           ) : avisos === 'solo-pantalla' ? (
-            <p>Dejá esta página abierta: cuando te llamen, la pantalla destella{('vibrate' in navigator) ? ', el celular vibra' : ''}{sonido ? ' y suena' : ''}.</p>
+            <>
+              <p>Solo podemos avisarte en esta página. Mantenela abierta con la pantalla encendida.</p>
+              {clavePush && <button className="boton secundario" type="button" onClick={activarAvisos}>Reintentar avisos</button>}
+            </>
           ) : (
             <>
-              <p><strong>Para enterarte aunque bloquees el celular,</strong> activá los avisos. Vas a sentir una vibración corta de prueba.</p>
+              <p><strong>Para enterarte aunque bloquees el celular,</strong> activá los avisos. La vibración depende de tu celular.</p>
               <button className="boton grande" type="button" onClick={activarAvisos}>Activar avisos</button>
             </>
           )}
+          <button type="button" className="boton secundario" aria-pressed={sonido}
+            onClick={() => sonido ? setSonido(false) : void activarSonido()}>
+            {sonido ? 'Apagar sonido' : 'Probar y activar sonido'}
+          </button>
         </div>
       )}
 

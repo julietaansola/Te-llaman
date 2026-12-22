@@ -62,7 +62,7 @@ export default function Cola({ sedeId, inicial }: { sedeId: string; inicial: Tur
       const res = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(res.error || String(r.status))
       const textos: Record<Accion, string> = {
-        llamar: `Llamaste al turno ${turno.numero} a ${box.trim()}.${res.push === 'enviado' ? ' Le llegó el aviso al celular.' : ''}`,
+        llamar: `Llamaste al turno ${turno.numero} a ${box.trim()}.${res.push === 'enviado' ? ' Solicitud de aviso enviada.' : ''}`,
         atendido: `Turno ${turno.numero} marcado como atendido.`,
         ausente: `Turno ${turno.numero} marcado como “no se presentó”.`,
         volver: `Turno ${turno.numero} volvió a la cola.`,
@@ -114,7 +114,7 @@ export default function Cola({ sedeId, inicial }: { sedeId: string; inicial: Tur
                   <>
                     <span className="etiqueta estado-llamado">Llamado a {t.box}{t.llamados > 1 ? ` (${t.llamados} veces)` : ''}</span>
                     <div className="ayuda">
-                      {t.confirmado_at ? `✔ Vio el aviso: tardó ${duracionLegible((new Date(t.confirmado_at).getTime() - new Date(t.llamado_at!).getTime()) / 1000)}.` : `Esperando que confirme… (hace ${hace(t.llamado_at, ahora)})`}
+                      {t.confirmado_at ? `✔ Confirmó el aviso en ${duracionLegible((new Date(t.confirmado_at).getTime() - new Date(t.llamado_at!).getTime()) / 1000)}.` : `Esperando confirmación… (hace ${hace(t.llamado_at, ahora)})`}
                     </div>
                   </>
                 ) : (

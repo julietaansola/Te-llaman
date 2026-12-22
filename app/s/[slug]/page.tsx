@@ -21,7 +21,7 @@ export default async function SacarNumero({ params }: { params: Promise<{ slug: 
     <div className="contenedor angosto">
       <p className="lead" style={{ marginBottom: 0 }}>Estás en</p>
       <h1 style={{ marginTop: 0 }}>{sede.nombre}</h1>
-      {!sede.activa ? (
+      {!sede.activa && !vigente ? (
         <p className="aviso error">Esta sala no está recibiendo turnos ahora.</p>
       ) : vigente ? (
         <div className="aviso">
@@ -30,7 +30,7 @@ export default async function SacarNumero({ params }: { params: Promise<{ slug: 
         </div>
       ) : (
         <>
-          <p>Sacá tu número y quedate cerca. <strong>Cuando te llamen, tu celular vibra, la pantalla destella y te dice a dónde ir.</strong></p>
+          <p>Sacá tu número y quedate cerca. <strong>Cuando te llamen, vas a ver a dónde ir. Si tu celular lo permite, también puede vibrar.</strong></p>
           <FormTurno slug={sede.slug} />
         </>
       )}

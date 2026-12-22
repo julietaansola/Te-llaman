@@ -14,7 +14,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (!box) return errorApi(400, 'falta_box', 'Para llamar hace falta "box", por ejemplo "Box 3".')
     const siguiente = (await colaDeHoy(c.db, c.sede.id)).find((t) => t.estado === 'esperando')
     if (!siguiente) return errorApi(404, 'cola_vacia', 'No hay nadie esperando.')
-    const r = await aplicarAccion(c.db, c.sede, siguiente.id, 'llamar', box)
+    const r = await aplicarAccion(c.db, c.sede, siguiente.id, 'llamar', box, true)
     if (!r.ok) return errorApi(409, r.motivo, 'No se pudo llamar. Reintentá.')
     return NextResponse.json({ ok: true, numero: siguiente.numero, alias: siguiente.alias, box, aviso_push: r.push })
   } catch (e) {

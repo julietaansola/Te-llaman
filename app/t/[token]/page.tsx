@@ -11,5 +11,5 @@ export default async function MiTurno({ params }: { params: Promise<{ token: str
   const { token } = await params
   const turno = await turnoPorToken(token)
   if (!turno) notFound()
-  return <TurnoVivo token={token} inicial={turno} clavePush={clavePublicaPush()} />
+  return <TurnoVivo key={token} token={token} inicial={turno} clavePush={clavePublicaPush()} />
 }
