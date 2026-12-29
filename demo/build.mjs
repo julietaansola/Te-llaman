@@ -19,6 +19,10 @@ await esbuild.build({
 cpSync('demo/index.html', 'demo/dist/index.html')
 cpSync('demo/demo.css', 'demo/dist/demo.css')
 
+for (const file of ['index.html', 'research.css']) {
+  cpSync(`demo/research/${file}`, `demo/dist/research/${file}`)
+}
+
 const js = statSync('demo/dist/app.js').size
 const css = statSync('demo/dist/demo.css').size
 console.log(`demo/dist listo · app.js ${js} B · demo.css ${css} B`)
