@@ -40,6 +40,8 @@ La demo ilustra cómo funciona una alerta. Para estimar su efecto en una sala re
 
 **Para medir el impacto**, la app registra cuándo se llama a cada persona y cuándo confirma que vio el aviso. Así cada sala compara el **% de turnos perdidos** y el **tiempo de respuesta al llamado** antes y después de usarla.
 
+Mientras espera, la persona puede [probar una notificación](docs/prueba-aviso.md) sin cambiar su lugar ni confirmar un llamado. La prueba distingue el envío, la recepción en el dispositivo y la confirmación de que vio el aviso.
+
 ## Conectarlo con el sistema que ya usan
 
 No hace falta reemplazar el software del consultorio. Hay tres formas de usarlo, de menor a mayor integración:

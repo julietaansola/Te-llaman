@@ -1,4 +1,5 @@
 import 'server-only'
+import { PLAZO_RECEPCION_S } from './prueba-aviso'
 import * as webpush from 'web-push'
 
 let configurado: boolean | undefined
@@ -21,6 +22,7 @@ export interface AvisoPush {
   cuerpo: string
   url: string
   etiqueta: string
+  pruebaId?: string
 }
 
 /** Devuelve 'enviado', 'vencida' (hay que borrar la suscripción) o 'error'/'apagado'. */
@@ -28,7 +30,7 @@ export async function enviarPush(suscripcion: unknown, aviso: AvisoPush): Promis
   if (!listo() || !suscripcion) return 'apagado'
   try {
     await webpush.sendNotification(suscripcion as import('web-push').PushSubscription, JSON.stringify(aviso), {
-      TTL: 600,
+      TTL: aviso.pruebaId ? PLAZO_RECEPCION_S : 600,
       urgency: 'high',
       topic: aviso.etiqueta.slice(0, 32),
     })
@@ -36,7 +38,7 @@ export async function enviarPush(suscripcion: unknown, aviso: AvisoPush): Promis
   } catch (e) {
     const status = (e as { statusCode?: number }).statusCode
     if (status === 404 || status === 410) return 'vencida'
-    console.error('web-push', status, (e as Error).message)
+    console.error('web-push', status)
     return 'error'
   }
 }
