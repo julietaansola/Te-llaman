@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { vincularAvisos } from '@/lib/avisos'
 import type { TurnoPublico } from '@/lib/types'
+import PruebaAviso from './PruebaAviso'
 
 const CADA_MS = 3000
 // Vibración larga y corta, repetida: se siente aunque el celular esté en el bolsillo.
@@ -337,6 +338,9 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
               <p><strong>Para enterarte aunque bloquees el celular,</strong> activá los avisos. La vibración depende de tu celular.</p>
               <button className="boton grande" type="button" onClick={activarAvisos}>Activar avisos</button>
             </>
+          )}
+          {avisos === 'activos' && turno.estado === 'esperando' && (
+            <PruebaAviso token={token} reactivar={activarAvisos} />
           )}
           <button type="button" className="boton secundario" aria-pressed={sonido}
             onClick={() => sonido ? setSonido(false) : void activarSonido()}>

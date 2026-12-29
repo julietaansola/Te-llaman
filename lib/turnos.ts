@@ -1,4 +1,5 @@
 import 'server-only'
+import { ESPERA_PRUEBA_S } from './prueba-aviso'
 import { adminDb } from './db'
 import { diaLocal, ErrorDeCupo, generarToken, turnoVencido } from './reglas'
 import { topeTurnosPorDia, ZONA_HORARIA } from './env'
@@ -93,4 +94,18 @@ export async function ultimosLlamados(sedeId: string) {
     .not('llamado_at', 'is', null).order('llamado_at', { ascending: false }).limit(6)
   if (error) throw new Error(`pantalla: ${error.code}`)
   return data ?? []
+}
+
+/** La condición y la reserva son un único UPDATE, incluso entre dos pestañas.
+ * Nunca se usa el endpoint recibido del navegador como destino del envío. */
+export async function reservarPrueba(token: string) {
+  const ahora = new Date()
+  const umbral = new Date(ahora.getTime() - ESPERA_PRUEBA_S * 1000)
+  const { data, error } = await adminDb().from('turnos')
+    .update({ prueba_push_at: ahora.toISOString() })
+    .eq('token', token).eq('estado', 'esperando').eq('dia', diaLocal(ahora, ZONA_HORARIA))
+    .lt('prueba_push_at', umbral.toISOString())
+    .select('push_sub').maybeSingle()
+  if (error) throw new Error(`prueba: ${error.code}`)
+  return data
 }

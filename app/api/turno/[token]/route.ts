@@ -1,6 +1,8 @@
 import { intentoVigente } from '@/lib/avisos'
+import { solicitarPrueba, suscripcionValida } from '@/lib/prueba-aviso'
+import { enviarPush } from '@/lib/push'
 import { NextResponse } from 'next/server'
-import { cancelarTurno, confirmarTurno, guardarSuscripcion, turnoPorToken } from '@/lib/turnos'
+import { cancelarTurno, confirmarTurno, guardarSuscripcion, reservarPrueba, turnoPorToken } from '@/lib/turnos'
 
 export const dynamic = 'force-dynamic'
 const sinCache = { 'cache-control': 'no-store' }
@@ -16,26 +18,19 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   }
 }
 
-// Solo servicios de push reales: evita que el servidor haga pedidos a direcciones arbitrarias.
-const SERVICIOS_PUSH = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/, /\.notify\.windows\.com$/, /^updates\.push\.services\.mozilla\.com$/]
-function servicioConocido(endpoint: string) {
-  try { const u = new URL(endpoint); return u.protocol === 'https:' && SERVICIOS_PUSH.some((r) => r.test(u.hostname)) } catch { return false }
-}
-
-function suscripcionValida(sub: unknown): sub is { endpoint: string; keys: { p256dh: string; auth: string } } {
-  const s = sub as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }
-  return typeof s?.endpoint === 'string' && s.endpoint.length < 1000 && servicioConocido(s.endpoint) &&
-    typeof s.keys?.p256dh === 'string' && typeof s.keys?.auth === 'string' && s.keys.p256dh.length < 200 && s.keys.auth.length < 100
-}
-
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   try {
     const { token } = await params
     const turno = await turnoPorToken(token)
     if (!turno) return NextResponse.json({ error: 'no_encontrado' }, { status: 404 })
     if (turno.vencido) return NextResponse.json({ error: 'vencido' }, { status: 409 })
-    const body = (await req.json().catch(() => ({}))) as { accion?: string; sub?: unknown; intento?: unknown }
+    const body = (await req.json().catch(() => ({}))) as { accion?: string; sub?: unknown; intento?: unknown; pruebaId?: unknown; endpoint?: unknown }
     switch (body.accion) {
+      case 'prueba': {
+        const { status, respuesta, reintento } = await solicitarPrueba(token, turno.estado, body, reservarPrueba, enviarPush)
+        const headers = reintento ? { ...sinCache, 'Retry-After': String(reintento) } : sinCache
+        return NextResponse.json(respuesta, { status, headers })
+      }
       case 'confirmar':
         if (turno.estado !== 'llamado' || !intentoVigente(body.intento, turno.llamados) ||
             !(await confirmarTurno(token, turno.llamados))) {
