@@ -1,0 +1,31 @@
+name: Conexión durante la espera
+on:
+  pull_request:
+    paths:
+      - 'app/t/**'
+      - 'app/globals.css'
+      - 'lib/conexion-turno.ts'
+      - 'test/conexion-turno.py'
+      - '.github/workflows/conexion-turno.yml'
+permissions:
+  contents: read
+jobs:
+  turno:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: python -m pip install playwright==1.55.0
+      - name: Compilar el componente con un turno ficticio
+        run: |
+          ./node_modules/.bin/esbuild --bundle --loader=tsx --jsx=automatic --tsconfig=tsconfig.json --outfile="$RUNNER_TEMP/turno.js" <<'TSX'
+          import { createRoot } from 'react-dom/client'
+          import TurnoVivo from './app/t/[token]/TurnoVivo'
+          createRoot(document.getElementById('app')).render(
+            <TurnoVivo token="prueba" inicial={window.turnoInicial} clavePush={null} />
+          )
+          TSX
+      - run: python test/conexion-turno.py "$RUNNER_TEMP/turno.js"
