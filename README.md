@@ -12,9 +12,19 @@ Es software libre (licencia MIT): cualquier guardia, CAPS, hospital, oficina pú
 
 > **In English.** *Te llaman* ("they're calling you") is a free, open-source, accessible queue-call web app for waiting rooms that still call people out loud. People with hearing loss, older adults and anyone in a noisy room miss their turn. Patients scan a QR code and get a number. When staff call them, their phone vibrates, flashes and shows "Go to Box 3" in huge type. Staff use a web panel or an HTTP API from their existing software. It runs for USD 0/month on AWS Amplify's free plan.
 
-## Por qué existe
+## Investigación
 
-En muchas guardias, CAPS, oficinas y bancos todavía se llama por voz o por altavoz. Hay casos de personas sordas que [esperaron siete horas y se fueron sin atención](https://www.diariodecuyo.com.ar/enlasredes/Es-sordo-y-espero-7-horas-en-Urgencias-porque-lo-llamaron-por-los-altavoces-20170803-0042.html) porque nunca escucharon su nombre. La OMS estima que más de 1.500 millones de personas tienen algún grado de pérdida auditiva. Los turneros comerciales necesitan pantallas y tótems, cuestan dinero y no están pensados para la accesibilidad.
+**¿Cuánto esfuerzo cuesta estar pendiente de un llamado?** Queremos saber si un aviso personal permite retomar una actividad, como leer, sin perder información relevante. El primer escenario de estudio propuesto es una espera de embarque simulada.
+
+- [Plan de investigación, AMB-Q y guía de entrevista](research/README.md)
+- [Bibliografía comentada](research/evidencia.md)
+- [Página de investigación en español](https://julietaansola.github.io/Te-llaman/research/)
+
+### Qué dice la evidencia
+
+En una encuesta británica, el 14 % de quienes respondieron indicó haber perdido una cita por no oír el llamado en la sala de espera. En una encuesta estadounidense, más del 90 % señaló alguna dificultad para oír su nombre a veces o con frecuencia. Son preguntas distintas. [Fuentes, contexto argentino y límites de las comparaciones](research/evidencia.md).
+
+La demo ilustra cómo funciona una alerta. Para estimar su efecto en una sala real hay que medir los resultados del [piloto de turnos](docs/piloto.md). La investigación sobre la experiencia de espera tiene su propio [plan de medición](research/metricas.md).
 
 ## Qué hace
 

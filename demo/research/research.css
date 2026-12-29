@@ -1,0 +1,49 @@
+* { box-sizing: border-box }
+:root {
+  --ink: #14202b;
+  --paper: #f6f3ea;
+  --signal: #ffd400;
+  font: 112.5%/1.55 system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+body { margin: 0; overflow-wrap: anywhere }
+nav, main, footer { width: min(90%, 60rem); margin: auto }
+a { color: #164e99; text-underline-offset: .2em }
+a:hover, summary:hover { text-decoration-thickness: 3px }
+:focus-visible { outline: 3px solid #0956bc; outline-offset: 4px }
+.skip { position: absolute; left: -200vw }
+.skip:focus { left: 1rem; top: 1rem; background: white; padding: .75rem }
+header { background: var(--ink) }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.25rem; padding: .75rem 0 }
+nav a { color: white; padding: .45rem 0; font-size: .94rem }
+nav :focus-visible { outline-color: var(--signal) }
+.brand { color: var(--signal); margin-right: auto; text-decoration: none; font: bold 1.45rem Georgia, serif }
+.intro { padding: clamp(2rem, 6vw, 5rem) 0 2.5rem }
+.label { font-size: .83rem; letter-spacing: .09em; font-weight: bold; text-transform: uppercase }
+h1, h2, h3, footer p { font-family: Georgia, serif; line-height: 1.12; text-wrap: balance }
+h1 { font-size: clamp(2.15rem, 6vw, 4.7rem); letter-spacing: -.04em; margin: .4em 0 }
+mark { background: linear-gradient(transparent 68%, var(--signal) 68%); color: inherit }
+.intro p:last-child { font-size: clamp(1.1rem, 2vw, 1.34rem); max-width: 55ch }
+section, footer { padding: 2rem 0 2.5rem; border-top: 2px solid }
+h2 { font-size: clamp(1.65rem, 3vw, 2.3rem); margin: 0 0 1rem }
+p { max-width: 68ch }
+.columns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.3rem; margin: 1.8rem 0 }
+article { border-top: 1px solid; padding-top: 1rem }
+h3 { font-size: 1.22rem; margin: 0 }
+h3 span { display: inline-block; background: var(--signal); padding: .2rem .45rem; margin-right: .25rem; font: bold 1rem system-ui }
+article p { margin: .8rem 0 0 }
+.docs { list-style: none; padding: 0; margin-bottom: 0 }
+.docs li, details { border-top: 1px solid #9b9f9d }
+.docs li { display: grid; grid-template-columns: 32% 1fr; gap: 1rem; padding: 1rem 0 }
+.docs a, summary { font-weight: 650 }
+summary { padding: 1rem 0; cursor: pointer }
+details p { margin: 0 0 1.2rem }
+details:last-of-type { margin-bottom: 1.3rem; border-bottom: 1px solid #9b9f9d }
+footer p { font-size: 1.45rem; margin-top: 0; max-width: 50ch }
+@media (max-width: 48rem) {
+  .columns, .docs li { grid-template-columns: 1fr }
+  .docs li { gap: .4rem }
+  .brand { width: 100% }
+  nav { column-gap: 1rem }
+}
