@@ -6,7 +6,7 @@ export type Condicion = typeof CONDICIONES[number]
 
 export function sintetizar(texto: string): Float32Array {
   const wav = execFileSync('espeak-ng', ['-v', 'es-419', '-s', '155', '--stdout', texto])
-  const raw = execFileSync('sox', ['-D', '-t', 'wav', '-', '-r', String(HZ), '-c', '1',
+  const raw = execFileSync('sox', ['-D', '-v', '0.5', '-t', 'wav', '-', '-r', String(HZ), '-c', '1',
     '-b', '16', '-e', 'signed-integer', '-L', '-t', 'raw', '-'], { input: wav })
   const muestras = Float32Array.from({ length: raw.length / 2 }, (_, i) => raw.readInt16LE(i * 2) / 32768)
   // Anclar el reloj a la primera muestra audible y normalizar antes de añadir ruido.

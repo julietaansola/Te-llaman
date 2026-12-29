@@ -1,5 +1,7 @@
 # Benchmark de llamados en una sala ruidosa
 
+Para medir errores de transcripción a partir del audio, consultá el [benchmark con reconocimiento real](benchmark-asr.md).
+
 Set reproducible para medir el pipeline que ya corre en la demo: el VAD por energía (`dbDesdeRms`, umbral −45 dB) y el matcher fonético (`extraerLlamado`). No usa red, no baja modelos y no incluye grabaciones de personas.
 
 **In English.** Reproducible benchmark of the on-device energy VAD and the phonetic matcher. Speech and room noise are synthesized in this repository (MIT). There are no recordings of real people and no personal data. The bundle has no ASR model, so the matcher sees the reference transcript, not a recognition of the noisy waveform.
