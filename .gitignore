@@ -9,3 +9,7 @@ demo/dist/
 *.tsbuildinfo
 .env*
 !.env.example
+
+bench/asr/modelos/
+bench/asr/salida/
+bench/asr/__pycache__/

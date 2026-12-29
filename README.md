@@ -167,7 +167,12 @@ flowchart TD
 
 Whisper en WASM/WebGPU está descrito como plugin (`EdgeAsrPlugin`, modelo ONNX local, por ejemplo `@huggingface/transformers` en WebGPU). No viaja en el bundle: la página tiene que abrir al instante y no bajar pesos de un tercero. El audio de ese plugin se copiaría a memoria WASM y se borraría al terminar.
 
-El benchmark de llamados con ruido de sala generado (sin grabaciones de personas) está en [docs/benchmark-salas.md](docs/benchmark-salas.md).
+### Evaluación de los avisos por voz
+
+- [Prueba de energía y coincidencia de texto](docs/benchmark-salas.md) · `npm run bench` usa el texto de referencia y audio sintético. Corre sin modelos.
+- [Reconocimiento real en español](docs/benchmark-asr.md) · `npm run bench:asr` usa solo las transcripciones de Vosk sobre voz sintética inteligible. Mide omisiones, falsas alarmas, destino y tiempo hasta generar la alerta. Requiere preparar el modelo por separado.
+
+Ninguna prueba usa grabaciones de personas. La demo de Pages sigue sin descargar modelos.
 
 ### English
 

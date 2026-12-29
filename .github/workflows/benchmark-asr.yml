@@ -1,0 +1,39 @@
+name: Benchmark de reconocimiento en español
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'bench/asr/**'
+      - 'bench/corpus.ts'
+      - 'bench/sintesis.ts'
+      - 'demo/src/engine/**'
+      - '.github/workflows/benchmark-asr.yml'
+permissions:
+  contents: read
+jobs:
+  reconocer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Preparar voz sintética, remuestreo y modelo en español
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng sox
+          python3 -m pip install vosk==0.3.45
+          bash bench/asr/preparar.sh
+      - name: Reproducir el corpus y evaluar las alertas
+        env:
+          ASR_DEVICE: ubuntu-24.04-x64
+          VOSK_MODEL: bench/asr/modelos/vosk-model-small-es-0.42
+        run: npm run bench:asr
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-asr
+          path: bench/asr/salida/
+          if-no-files-found: warn
