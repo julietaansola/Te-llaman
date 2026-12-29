@@ -12,27 +12,19 @@ Es software libre (licencia MIT): cualquier guardia, CAPS, hospital, oficina pú
 
 > **In English.** *Te llaman* ("they're calling you") is a free, open-source, accessible queue-call web app for waiting rooms that still call people out loud. People with hearing loss, older adults and anyone in a noisy room miss their turn. Patients scan a QR code and get a number. When staff call them, their phone vibrates, flashes and shows "Go to Box 3" in huge type. Staff use a web panel or an HTTP API from their existing software. It runs for USD 0/month on AWS Amplify's free plan.
 
-## Por qué existe
+## Investigación
 
-En muchas guardias, CAPS, oficinas y bancos todavía se llama por voz o por altavoz. Quien no oye bien puede perder su turno estando en la sala. En 2017, en un hospital de Almería, España, un hombre sordo [esperó más de seis horas y media y se fue sin atención](https://www.diariodecuyo.com.ar/enlasredes/Es-sordo-y-espero-7-horas-en-Urgencias-porque-lo-llamaron-por-los-altavoces-20170803-0042.html): lo llamaron por altavoz, aunque había avisado que era sordo.
+**¿Cuánto esfuerzo cuesta estar pendiente de un llamado?** Queremos saber si un aviso personal permite retomar una actividad, como leer, sin perder información relevante. El primer escenario de estudio propuesto es una espera de embarque simulada.
 
-Los turneros comerciales necesitan pantallas y tótems, cuestan dinero y no están pensados para la accesibilidad.
+- [Plan de investigación, AMB-Q y guía de entrevista](research/README.md)
+- [Bibliografía comentada](research/evidencia.md)
+- [Página de investigación en español](https://julietaansola.github.io/Te-llaman/research/)
 
 ### Qué dice la evidencia
 
-| Dato | Fuente |
-|---|---|
-| **1 de cada 7** (14%, 84 de 599) perdió una consulta médica porque no se enteró de que lo llamaban en la sala de espera. | Encuesta a personas con pérdida auditiva, Reino Unido, 2012 [1] |
-| **Más del 90%** tiene dificultad, a veces o seguido, para oír su nombre en la sala de espera. Los autores proponen avisos visuales o táctiles, como una alarma que vibra. | Encuesta a 1.581 personas con pérdida auditiva, Estados Unidos, publicada en 2018 [2] |
-| **Unas 743.000 personas** tienen dificultad para oír en Argentina. Es el 20,8% de los 3.571.983 habitantes con alguna dificultad. | INDEC, 2018. Población de 6 años y más en localidades urbanas de 5.000 habitantes o más. El total es un cálculo propio con esos dos datos [3] |
-| **Más de 1.500 millones** de personas en el mundo tienen algún grado de pérdida auditiva. | OPS/OMS [4] |
+En una encuesta británica, el 14 % de quienes respondieron indicó haber perdido una cita por no oír el llamado en la sala de espera. En una encuesta estadounidense, más del 90 % señaló alguna dificultad para oír su nombre a veces o con frecuencia. Son preguntas distintas. [Fuentes, contexto argentino y límites de las comparaciones](research/evidencia.md).
 
-**Límites.** Las encuestas [1] y [2] se hicieron con voluntarios de organizaciones de personas con pérdida auditiva, así que no representan a toda la población, y ninguna es de Argentina. Muestran que el problema existe, no que Te llaman lo resuelva. Eso se mide en cada sala, como explica la [guía del piloto](docs/piloto.md).
-
-1. Ringham, L. [*Access all areas?*](https://rnid.org.uk/wp-content/uploads/2020/10/Access-all-areas_Full-Repot_FINAL.pdf) Action on Hearing Loss (hoy RNID), encuesta de abril de 2012, tabla 8, p. 18.
-2. Stevens, M. N., Dubno, J. R., Wallhagen, M. I. y Tucci, D. L. [*Communication and Healthcare: Self-Reports of People with Hearing Loss in Primary Care Settings*](https://pmc.ncbi.nlm.nih.gov/articles/PMC8110317). Clinical Gerontologist, 42(5), 485-494. DOI: [10.1080/07317115.2018.1453908](https://doi.org/10.1080/07317115.2018.1453908).
-3. INDEC. [*Estudio Nacional sobre el Perfil de las Personas con Discapacidad. Resultados definitivos 2018*](https://ipiec.tierradelfuego.gob.ar/wp-content/uploads/2021/06/Estudio-Nacional-sobre-el-Perfil-de-las-Personas-con-Discapacidad.-Resultados-definitivos-2018.pdf), pp. 35 y 53. Incluye a quienes usan audífono o implante coclear.
-4. OPS/OMS. [*Salud auditiva*](https://www.paho.org/es/temas/salud-auditiva).
+La demo ilustra cómo funciona una alerta. Para estimar su efecto en una sala real hay que medir los resultados del [piloto de turnos](docs/piloto.md). La investigación sobre la experiencia de espera tiene su propio [plan de medición](research/metricas.md).
 
 ## Qué hace
 
