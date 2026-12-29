@@ -91,16 +91,22 @@ footer.pie { margin-top: 3rem; border-top: 2px solid var(--fondo-2); color: var(
 .ticket .numero { font-size: clamp(5rem, 30vw, 11rem); font-weight: 900; line-height: 1; letter-spacing: -.03em; }
 .estado-espera { font-size: 1.4rem; font-weight: 700; }
 
+.conexion { margin: .75rem 0; font-variant-numeric: tabular-nums; }
+.conexion .boton { margin-top: .5rem; }
+
 /* Pantalla de llamado: alterna amarillo/negro 1 vez por segundo (WCAG 2.3.1: menos de 3 destellos por segundo). */
 .llamado-pantalla {
   position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: 1.5rem; background: var(--alerta); color: #000;
+  justify-content: safe center; overflow-y: auto; overflow-wrap: anywhere;
 }
+.llamado-pantalla > * { flex-shrink: 0; max-width: 100%; }
+.llamado-pantalla .conexion { color: inherit; background: transparent; border-color: currentColor; }
 .llamado-pantalla.parpadea { animation: destello 1s steps(1, end) infinite; }
 @keyframes destello { 0% { background: var(--alerta); color: #000; } 50% { background: #000; color: var(--alerta); } }
 .llamado-pantalla .titulo { font-size: clamp(2.6rem, 12vw, 5rem); font-weight: 900; margin: 0; line-height: 1.05; }
 .llamado-pantalla .box { font-size: clamp(4rem, 24vw, 10rem); font-weight: 900; margin: .5rem 0; line-height: 1; }
-.llamado-pantalla .boton { background: #000; color: var(--alerta); border-color: #000; max-width: 420px; }
+.llamado-pantalla .boton { background: #000; color: var(--alerta); border-color: #000; max-width: min(100%, 420px); }
 .llamado-pantalla.parpadea .boton { outline: 4px solid var(--alerta); }
 
 /* Pantalla de sala (TV) */

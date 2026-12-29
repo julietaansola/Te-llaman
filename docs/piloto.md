@@ -16,3 +16,18 @@ Antes de abrir una sala, probá el flujo con apodos ficticios y dos teléfonos. 
 - Llamá a Box 1 y confirmá. Volvé a llamar a Box 2. El panel debe esperar la segunda confirmación. Repetí con el teléfono desconectado y confirmá el primer intento al reconectar. Solo una confirmación del segundo intento puede marcarlo como visto.
 - Verificá que un turno existente se pueda recuperar por QR aun si se pausó la emisión. Ofrecé ayuda al ver un turno sin confirmar.
 - Compará ausencias entre períodos comparables usando atendidos y ausentes como denominador. Informá también número de turnos y tiempo mediano desde el último llamado hasta la confirmación. Una confirmación por sí sola no demuestra que se evitó una ausencia.
+
+## Conexión durante la espera
+
+Usá la app de turnos de preview, no la demo estática de voz. La hora corresponde al momento local en que el celular recibió la última respuesta válida del turno. No acredita que se haya entregado una notificación. La app consulta cada 3 segundos mientras el navegador lo permite y evita acumular lecturas. Cada consulta vence a los 9 segundos. Si se reinician varias consultas, una comprobación adicional detecta 12 segundos sin datos nuevos. Estos tiempos son parámetros iniciales del piloto. Al suspender una pestaña, el navegador también puede suspender sus temporizadores.
+
+| Ensayo con datos ficticios | Resultado esperado |
+|---|---|
+| Abrir el enlace y demorar la primera respuesta | Aparece «Verificando tu turno…». La hora se muestra recién con una lectura válida. |
+| Cortar la red mientras se espera o hacer que la API devuelva un error | Se conserva el último dato, con advertencia, alternativa presencial y reintento. La hora se mantiene. |
+| Dejar una consulta sin respuesta con la página activa | Al vencer el plazo se interrumpe la consulta. La app sigue intentando automáticamente. |
+| Bloquear el celular, volver tras un minuto y demorar la respuesta | Al volver se advierte que los datos anteriores pueden haber cambiado. Recuperar la red por sí solo no borra el aviso. |
+| Cortar la red con la alerta de Box 1 abierta. Llamar a Box 2 desde recepción y reconectar | La advertencia se ve dentro de la alerta. El nuevo llamado indica Box 2 y requiere su propia confirmación. |
+| Usar lector de pantalla y tamaño de letra grande | Verificar que la hora no se anuncie en cada consulta, que se anuncie el nuevo destino y que los botones sigan accesibles. |
+
+Si la confirmación demora más de 9 segundos, se permite reintentar y se consulta el estado del turno. Comprobar el destino antes de repetir. Si persiste el problema, usar la pantalla de la sala o pedir asistencia en recepción.

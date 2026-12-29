@@ -1,10 +1,10 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { vincularAvisos } from '@/lib/avisos'
+import { vigilarTurno, LIMITE_CONSULTA_MS, type ConexionTurno } from '@/lib/conexion-turno'
 import type { TurnoPublico } from '@/lib/types'
 import PruebaAviso from './PruebaAviso'
 
-const CADA_MS = 3000
 // Vibración larga y corta, repetida: se siente aunque el celular esté en el bolsillo.
 const PATRON_VIBRACION = [700, 250, 700, 250, 1200]
 
@@ -18,7 +18,8 @@ type EstadoAvisos = 'sin-activar' | 'activos' | 'solo-pantalla' | 'iphone-instal
 
 export default function TurnoVivo({ token, inicial, clavePush }: { token: string; inicial: TurnoPublico; clavePush: string | null }) {
   const [turno, setTurno] = useState(inicial)
-  const [sinConexion, setSinConexion] = useState(false)
+  const [conexion, setConexion] = useState<ConexionTurno>({ estado: 'verificando', ultimaLectura: null })
+  const monitor = useRef<ReturnType<typeof vigilarTurno> | null>(null)
   const [avisos, setAvisos] = useState<EstadoAvisos>('sin-activar')
   const [sonido, setSonido] = useState(false)
   const [parpadeo, setParpadeo] = useState(true)
@@ -26,8 +27,6 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
   const [alertaAbierta, setAlertaAbierta] = useState(inicial.estado === 'llamado' && !inicial.confirmado_at && !inicial.vencido)
   const [errorConfirmacion, setErrorConfirmacion] = useState('')
   const [confirmando, setConfirmando] = useState(false)
-  const ultimaConsulta = useRef(0)
-  const aplicada = useRef(0)
   const ultimaVinculacion = useRef(0)
   const llamadosVistos = useRef(inicial.llamados)
   const audio = useRef<AudioContext | null>(null)
@@ -131,42 +130,49 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
     }
   }, [alertaAbierta])
 
-  // ---------- Consulta periódica: funciona siempre, con o sin push ----------
-  const consultar = useCallback(async () => {
-    const consulta = ++ultimaConsulta.current
-    try {
-      const r = await fetch(`/api/turno/${token}`, { cache: 'no-store' })
-      if (!r.ok) throw new Error(String(r.status))
-      const nuevo = (await r.json()) as TurnoPublico
-      if (consulta <= aplicada.current || nuevo.llamados < llamadosVistos.current) return
-      aplicada.current = consulta
-      setSinConexion(false)
-      setTurno(nuevo)
-      if (nuevo.vencido) { detenerAviso(); setAlertaAbierta(false); return }
-      const nuevoIntento = nuevo.llamados > llamadosVistos.current
-      llamadosVistos.current = nuevo.llamados
-      if (nuevo.estado !== 'llamado' || nuevo.confirmado_at) {
-        detenerAviso()
-        setAlertaAbierta(false)
-        setErrorConfirmacion('')
-      } else if (nuevoIntento) {
-        setErrorConfirmacion('')
-        dispararAviso(nuevo.box)
-      }
-    } catch {
-      if (consulta > aplicada.current) setSinConexion(true)
+  // Cambiar el sonido no debe reiniciar el monitor ni perder la última lectura.
+  const aplicarTurno = useEffectEvent((nuevo: TurnoPublico) => {
+    setTurno(nuevo)
+    const nuevoIntento = nuevo.llamados > llamadosVistos.current
+    llamadosVistos.current = nuevo.llamados
+    if (nuevo.vencido || nuevo.estado !== 'llamado' || nuevo.confirmado_at) {
+      detenerAviso()
+      setAlertaAbierta(false)
+      setErrorConfirmacion('')
+    } else if (nuevoIntento) {
+      setErrorConfirmacion('')
+      dispararAviso(nuevo.box)
     }
-  }, [token, dispararAviso, detenerAviso])
+  })
 
   useEffect(() => {
-    const id = setInterval(consultar, CADA_MS)
+    if (inicial.vencido) return
+    const control = vigilarTurno(inicial, async (signal) => {
+      const r = await fetch(`/api/turno/${token}`, { cache: 'no-store', signal })
+      if (!r.ok) throw new Error(String(r.status))
+      return r.json()
+    }, aplicarTurno, setConexion)
+    monitor.current = control
+    const consultar = () => { void control.actualizar() }
     const alVolver = () => { if (document.visibilityState === 'visible') consultar() }
-    document.addEventListener('visibilitychange', alVolver)
-    // Si llega un push con la app abierta, el service worker avisa y consultamos ya.
     const delSW = (e: MessageEvent) => { if (e.data?.tipo === 'te-llaman') consultar() }
+    window.addEventListener('offline', control.corte)
+    window.addEventListener('online', consultar)
+    window.addEventListener('pageshow', alVolver)
+    document.addEventListener('visibilitychange', alVolver)
     navigator.serviceWorker?.addEventListener('message', delSW)
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', alVolver); navigator.serviceWorker?.removeEventListener('message', delSW) }
-  }, [consultar])
+    if (!navigator.onLine) control.corte()
+    else consultar()
+    return () => {
+      control.detener()
+      monitor.current = null
+      window.removeEventListener('offline', control.corte)
+      window.removeEventListener('online', consultar)
+      window.removeEventListener('pageshow', alVolver)
+      document.removeEventListener('visibilitychange', alVolver)
+      navigator.serviceWorker?.removeEventListener('message', delSW)
+    }
+  }, [inicial, token])
 
   // Si al abrir ya estaba llamado y sin confirmar, avisamos de entrada.
   useEffect(() => { if (!inicial.vencido && inicial.estado === 'llamado' && !inicial.confirmado_at) dispararAviso(inicial.box) }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -242,12 +248,14 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
   async function voy() {
     if (confirmando) return
     const intento = turno.llamados
+    const pedido = new AbortController()
+    const limite = setTimeout(() => pedido.abort(), LIMITE_CONSULTA_MS)
     setConfirmando(true)
     setErrorConfirmacion('')
     try {
       const r = await fetch(`/api/turno/${token}`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ accion: 'confirmar', intento }),
+        body: JSON.stringify({ accion: 'confirmar', intento }), signal: pedido.signal,
       })
       if (!r.ok || !(await r.json()).ok) throw new Error()
       if (llamadosVistos.current === intento) {
@@ -257,15 +265,16 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
     } catch {
       if (llamadosVistos.current === intento) setErrorConfirmacion('No pudimos confirmar. Revisá el destino y volvé a intentar.')
     } finally {
+      clearTimeout(limite)
       setConfirmando(false)
-      void consultar()
+      void monitor.current?.actualizar()
     }
   }
 
   async function cancelar() {
     if (!window.confirm('¿Seguro que te vas? Vas a perder tu número.')) return
     await fetch(`/api/turno/${token}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'cancelar' }) }).catch(() => {})
-    consultar()
+    void monitor.current?.actualizar()
   }
 
   if (turno.vencido) {
@@ -277,6 +286,21 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
       </div>
     )
   }
+
+  const demorado = conexion.estado === 'demorado'
+  const activo = turno.estado === 'esperando' || turno.estado === 'llamado'
+  const hora = conexion.ultimaLectura === null ? null : new Date(conexion.ultimaLectura)
+  const estadoConexion = (
+    <div className={demorado ? 'aviso error conexion' : 'conexion'}>
+      <strong role="status">{demorado ? 'No podemos actualizar tu turno. Mirá la pantalla de la sala o consultá en recepción.'
+        : hora ? 'Turno actualizado.' : 'Verificando tu turno…'}</strong>
+      {hora && <div>Última actualización a las <time dateTime={hora.toISOString()}>{hora.toLocaleTimeString('es-AR', { hour12: false })}</time>.</div>}
+      {demorado && <>
+        <div>Seguimos intentando.</div>
+        <button type="button" className="boton secundario" onClick={() => void monitor.current?.actualizar()}>Reintentar ahora</button>
+      </>}
+    </div>
+  )
 
   // ---------- Vista ----------
   const textoEstado = {
@@ -292,9 +316,10 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
       {alertaAbierta && turno.estado === 'llamado' && (
         <div ref={dialogoRef} className={`llamado-pantalla ${parpadeo ? 'parpadea' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="t-llamado" aria-describedby="t-box">
           <p className="titulo" id="t-llamado">¡TE LLAMAN!</p>
-          <p style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0 }}>Andá a</p>
-          <p className="box" id="t-box">{turno.box}</p>
+          <p style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0 }}>{demorado ? 'Último destino informado' : 'Andá a'}</p>
+          <p className="box" id="t-box" aria-live="assertive" aria-atomic="true">{turno.box}</p>
           <p style={{ fontSize: '1.4rem', fontWeight: 700 }}>Turno {turno.numero}{turno.llamados > 1 ? ` · te llamaron ${turno.llamados} veces` : ''}</p>
+          {estadoConexion}
           <button ref={botonVoy} className="boton grande" type="button" aria-disabled={confirmando} onClick={voy} aria-label={`Voy en camino a ${turno.box || 'el mostrador'}, turno ${turno.numero}`}>{confirmando ? 'Confirmando…' : 'Voy en camino'}</button>
           {errorConfirmacion && <p role="alert">{errorConfirmacion}</p>}
           {!reducido && <p><button className="boton" type="button" style={{ minHeight: 52, fontSize: '1rem' }} onClick={() => setParpadeo((p) => !p)} aria-pressed={parpadeo}>
@@ -307,23 +332,23 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
       <h1 className="visualmente-oculto">Tu número es {turno.numero}</h1>
       <p aria-hidden="true" style={{ margin: 0, fontWeight: 700 }}>Tu número</p>
       <p className="numero" aria-hidden="true">{turno.numero}</p>
-      <p className="estado-espera" role="status" aria-live="polite">{textoEstado}</p>
+      <p className="estado-espera" role="status" aria-live="polite">{demorado && activo ? 'Último dato disponible. ' : ''}{demorado && turno.estado === 'llamado' ? `Te llamaron a ${turno.box}.` : textoEstado}</p>
 
       {turno.estado === 'llamado' && !alertaAbierta && (
         <p className="aviso" style={{ fontSize: '1.3rem' }}>
           {turno.confirmado_at ? <>✔ Avisaste que vas a <strong>{turno.box}</strong>.</> : <button className="boton grande" type="button" disabled={confirmando} onClick={voy}>Voy en camino a {turno.box}</button>}
         </p>
       )}
-      {sinConexion && <p className="aviso error" role="alert">Se cortó la conexión. Seguimos intentando: no cierres esta página.</p>}
+      {activo && !alertaAbierta && estadoConexion}
 
-      {(turno.estado === 'esperando' || turno.estado === 'llamado') && (
+      {activo && (
         <div className="tarjeta" style={{ textAlign: 'left' }}>
           {avisos === 'activos' ? (
-            <p><strong>✔ Avisos vinculados a este turno.</strong> Para tener también el aviso visual, dejá esta página abierta.</p>
+            <p><strong>✔ Avisos vinculados a este turno.</strong> Esto confirma el registro. La entrega depende de tu celular y de la red.</p>
           ) : avisos === 'iphone-instalar' ? (
             <>
               <p><strong>En iPhone, para que te llegue el aviso con la pantalla bloqueada:</strong> tocá <em>Compartir</em> (el cuadrado con la flecha) y después <em>Agregar a pantalla de inicio</em>. Guardá el enlace de tu turno. Abrí la app desde el ícono y verificá que aparezca tu número.</p>
-              <p>Si no, dejá esta página abierta y con la pantalla encendida: igual te avisamos acá.</p>
+              <p>También podés dejar esta página abierta con la pantalla encendida para ver el aviso.</p>
 
             </>
           ) : avisos === 'denegados' ? (
