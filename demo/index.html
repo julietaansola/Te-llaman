@@ -6,7 +6,7 @@
   <meta name="description" content="Te llaman: demo de IA soberana en el dispositivo para salas de espera accesibles. El audio no sale del navegador.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; media-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>Te llaman · IA soberana en el dispositivo</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2314202b'/%3E%3Crect y='22' width='32' height='10' fill='%23ffd400'/%3E%3C/svg%3E">
+  <link rel="icon" href="./marca/icono.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./demo.css">
 </head>
 <body>
@@ -15,13 +15,13 @@
     <div class="banner">
       <p>
         <span data-i18n="banner">Demo de código abierto · El audio queda en tu dispositivo</span>
-        <a href="./research/" data-i18n="research">Investigación</a>
+        <a class="discreto" href="./research/" data-i18n="research">Investigación</a>
         <a href="https://github.com/julietaansola/Te-llaman" data-i18n="source">Código en GitHub</a>
       </p>
     </div>
     <header class="barra">
       <div>
-        <p class="logo"><span aria-hidden="true">📳</span> Te llaman</p>
+        <p class="logo"><img src="./marca/logo.svg" alt="Te llaman" width="190" height="48"></p>
         <p class="tagline" data-i18n="tagline">Sala de espera accesible · el audio no sale del navegador</p>
       </div>
       <div class="lang" role="group" aria-labelledby="lang-label">
@@ -39,8 +39,13 @@
       <section id="panel-ia" role="tabpanel" aria-labelledby="tab-ia">
         <div class="ia-grid">
           <div class="columna">
-            <h1 data-i18n="heroTitle">¿Te llaman a vos?</h1>
-            <p class="lead" data-i18n="heroLead">Probá cómo se ve el aviso cuando llaman tu nombre o tu turno. Es una demo y puede omitir llamados.</p>
+            <div class="portada">
+              <div>
+                <h1 data-i18n="heroTitle">¿Te llaman a vos?</h1>
+                <p class="lead" data-i18n="heroLead">Probá cómo se ve el aviso cuando llaman tu nombre o tu turno. Es una demo y puede omitir llamados.</p>
+              </div>
+              <img src="./marca/vos.svg" alt="" width="150" height="151">
+            </div>
             <section class="tarjeta" aria-labelledby="perfil-titulo">
               <div class="onda-cabeza">
                 <h2 id="perfil-titulo" data-i18n="profileTitle">Tu turno</h2>
@@ -178,12 +183,13 @@
           <section id="panel-paciente" class="telefono" role="tabpanel" aria-labelledby="tel-titulo">
             <h2 id="tel-titulo" class="visualmente-oculto" data-i18n="phone">Celular del paciente</h2>
             <div class="bisel" id="bisel">
-              <p class="marca-tel"><span aria-hidden="true">📳</span> Te llaman</p>
+              <p class="marca-tel"><img src="./marca/logo.svg" alt="Te llaman" width="119" height="30"></p>
               <p id="tel-sala"></p>
               <label class="ver-label" for="ver-turno"><span data-i18n="watching">Viendo el celular del turno</span></label>
               <select id="ver-turno"></select>
               <p id="tel-kicker" data-i18n="yourNumber">Tu número</p>
-              <p id="tel-numero"></p>
+              <p id="tel-numero" class="visualmente-oculto"></p>
+              <div id="tel-dibujo" class="dibujo" aria-hidden="true"></div>
               <p id="tel-nombre"></p>
               <p id="tel-estado"></p>
               <div id="tel-facil"></div>
@@ -192,12 +198,12 @@
             </div>
           </section>
         </div>
-        <h2 id="metricas-titulo" data-i18n="metricsHeading">Métricas del piloto</h2>
+        <h2 id="metricas-titulo" data-i18n="metricsHeading">Métricas de esta simulación</h2>
         <div class="metricas" aria-live="polite" aria-labelledby="metricas-titulo">
           <div><span id="m-llamados" class="valor">0</span> <span data-i18n="metricsCalls">Llamados</span></div>
           <div><span id="m-confirmados" class="valor">0</span> <span data-i18n="metricsConfirmed">Confirmados</span></div>
           <div><span id="m-latencia" class="valor">—</span> <span data-i18n="metricsLatency">Latencia media</span></div>
-          <div><span id="m-evitadas" class="valor">0</span> <span data-i18n="metricsPrevented">Turnos que no se perdieron</span></div>
+          <div><span id="m-evitadas" class="valor">0</span> <span data-i18n="metricsPrevented">Avisos visuales confirmados</span></div>
         </div>
       </section>
     </main>
@@ -209,6 +215,7 @@
   </div>
   <div id="alerta" class="alerta" role="alertdialog" aria-modal="true" aria-labelledby="alerta-titulo" aria-describedby="alerta-destino alerta-ticket alerta-facil" hidden>
     <h2 id="alerta-titulo" data-i18n="alertKicker">¡Te llaman!</h2>
+    <div id="alerta-dibujo" class="dibujo" aria-hidden="true"></div>
     <p id="alerta-destino"></p>
     <p id="alerta-ticket"></p>
     <div id="alerta-facil" class="facil"></div>

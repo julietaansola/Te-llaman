@@ -18,6 +18,8 @@ await esbuild.build({
 
 cpSync('demo/index.html', 'demo/dist/index.html')
 cpSync('demo/demo.css', 'demo/dist/demo.css')
+cpSync('demo/marca', 'demo/dist/marca', { recursive: true })
+cpSync('app/fuentes', 'demo/dist/marca', { recursive: true })
 
 for (const file of ['index.html', 'research.css']) {
   cpSync(`demo/research/${file}`, `demo/dist/research/${file}`)
