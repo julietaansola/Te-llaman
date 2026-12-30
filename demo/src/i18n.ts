@@ -159,7 +159,7 @@ const en: { [K in keyof typeof es]: string } = {
   details: 'Audio details',
   title: 'Te llaman · Sovereign on-device AI',
   skip: 'Skip to content',
-  research: 'Research (Spanish)',
+  research: 'Research',
   source: 'Source on GitHub',
   tagline: 'Accessible waiting room · audio never leaves the browser',
   langLabel: 'Demo language',

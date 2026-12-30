@@ -14,17 +14,7 @@ Es software libre (licencia MIT): cualquier guardia, CAPS, hospital, oficina pú
 
 ## Investigación
 
-**¿Cuánto esfuerzo cuesta estar pendiente de un llamado?** Queremos saber si un aviso personal permite retomar una actividad, como leer, sin perder información relevante. El primer escenario de estudio propuesto es una espera de embarque simulada.
-
-- [Plan de investigación, AMB-Q y guía de entrevista](research/README.md)
-- [Bibliografía comentada](research/evidencia.md)
-- [Página de investigación en español](https://julietaansola.github.io/Te-llaman/research/)
-
-### Qué dice la evidencia
-
-En una encuesta británica, el 14 % de quienes respondieron indicó haber perdido una cita por no oír el llamado en la sala de espera. En una encuesta estadounidense, más del 90 % señaló alguna dificultad para oír su nombre a veces o con frecuencia. Son preguntas distintas. [Fuentes, contexto argentino y límites de las comparaciones](research/evidencia.md).
-
-La demo ilustra cómo funciona una alerta. Para estimar su efecto en una sala real hay que medir los resultados del [piloto de turnos](docs/piloto.md). La investigación sobre la experiencia de espera tiene su propio [plan de medición](research/metricas.md).
+[Te llaman Research](https://julietaansola.github.io/Te-llaman-research/) estudia el esfuerzo de estar pendiente de un llamado. El [protocolo, el AMB-Q y la bibliografía](https://github.com/julietaansola/Te-llaman-research) se mantienen en su propio repositorio. La demo y las métricas del [piloto de turnos](docs/piloto.md) describen el funcionamiento del producto. Todavía no hay resultados de eficacia sobre el esfuerzo mental.
 
 ## Qué hace
 
