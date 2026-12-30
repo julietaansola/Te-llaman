@@ -29,6 +29,10 @@ La demo queda en `demo/dist`. CSS y JS son relativos (`./demo.css`, `./app.js`) 
 
 Los cambios de esquema van en un archivo nuevo de `migrations/`. No se edita una migración ya aplicada.
 
+## Marca
+
+La identidad del numerito es de Te llaman App: `app/`, la demo y sus recursos. No se usa en `research/` ni en `demo/research/`. Los colores, la letra y los límites están en [docs/marca.md](docs/marca.md).
+
 ## Pull requests
 
 Un cambio coherente por PR, con qué cambia, por qué, y cómo se probó. Las pruebas del matcher y de las reglas viven en `test/`.

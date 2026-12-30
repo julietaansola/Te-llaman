@@ -1,4 +1,6 @@
-# Te llaman 📳
+<img src="docs/marca/portada.svg" alt="¡Te llaman! El numerito, un papelito de turno, sale corriendo" width="640">
+
+# Te llaman
 
 **Demo en vivo / live demo: [https://julietaansola.github.io/Te-llaman/](https://julietaansola.github.io/Te-llaman/)**
 
@@ -214,8 +216,10 @@ app/                 páginas y rutas /api
   panel/             panel del personal: cola, cartel con QR, clave de API
   api/v1/            API para sistemas externos
 lib/                 acceso a datos, sesión, Web Push y reglas
+  numerito.ts        el dibujo de la marca, para la app y la demo
 migrations/          esquema SQL, permisos y políticas RLS
 docs/api.md          referencia de la API
+docs/marca.md        colores, letra y uso del numerito
 public/sw.js         service worker de las notificaciones
 test/                pruebas de las reglas
 ```

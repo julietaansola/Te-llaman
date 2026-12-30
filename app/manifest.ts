@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Aviso de turno accesible: vibra, destella y te dice a qué box ir.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#0b4dbb',
+    background_color: '#fff9ea',
+    theme_color: '#fff9ea',
     lang: 'es-AR',
     icons: [
       { src: '/icon', sizes: '512x512', type: 'image/png', purpose: 'any' },

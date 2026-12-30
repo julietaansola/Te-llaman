@@ -1,13 +1,19 @@
 import Link from 'next/link'
+import { Numerito } from './Numerito'
 
 export default function Inicio() {
   return (
     <div className="contenedor">
-      <h1>Que nadie pierda su turno por no escuchar el llamado.</h1>
-      <p className="lead">
-        En muchas guardias, CAPS, oficinas y bancos todavía llaman por voz o por altavoz. Si tenés hipoacusia,
-        si sos una persona mayor o si la sala es ruidosa, te pueden llamar y no enterarte.
-      </p>
+      <div className="portada">
+        <div>
+          <h1>Que nadie pierda su turno por no escuchar el llamado.</h1>
+          <p className="lead">
+            En muchas guardias, CAPS, oficinas y bancos todavía llaman por voz o por altavoz. Si tenés hipoacusia,
+            si sos una persona mayor o si la sala es ruidosa, te pueden llamar y no enterarte.
+          </p>
+        </div>
+        <Numerito pose="saludar" texto="vos" />
+      </div>
       <div className="grilla" role="list">
         <div className="dato" role="listitem">
           <span className="valor" aria-hidden="true">1</span>
@@ -15,7 +21,7 @@ export default function Inicio() {
         </div>
         <div className="dato" role="listitem">
           <span className="valor" aria-hidden="true">2</span>
-          <strong>Esperás sin estar pendiente del altavoz.</strong> Tu celular te muestra cuántas personas tenés adelante.
+          <strong>Esperás con tu número a la vista.</strong> Tu celular te muestra cuántas personas tenés adelante.
         </div>
         <div className="dato" role="listitem">
           <span className="valor" aria-hidden="true">3</span>

@@ -1,8 +1,10 @@
 'use client'
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
 import { vincularAvisos } from '@/lib/avisos'
 import { vigilarTurno, LIMITE_CONSULTA_MS, type ConexionTurno } from '@/lib/conexion-turno'
 import type { TurnoPublico } from '@/lib/types'
+import { Logotipo, Numerito } from '@/app/Numerito'
+import type { Pose } from '@/lib/numerito'
 import PruebaAviso from './PruebaAviso'
 
 // Vibración larga y corta, repetida: se siente aunque el celular esté en el bolsillo.
@@ -288,6 +290,8 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
   }
 
   const demorado = conexion.estado === 'demorado'
+  // La palabra más larga del destino define el tamaño: "Consultorio 12" no se corta al medio.
+  const letras = Math.max(5, ...(turno.box ?? '').split(/\s+/).map((palabra) => palabra.length))
   const activo = turno.estado === 'esperando' || turno.estado === 'llamado'
   const hora = conexion.ultimaLectura === null ? null : new Date(conexion.ultimaLectura)
   const estadoConexion = (
@@ -311,27 +315,30 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
     cancelado: 'Cancelaste este número.',
   }[turno.estado]
 
+  const pose = { esperando: 'leer', llamado: 'correr', atendido: 'saludar', ausente: 'serio', cancelado: 'serio' }[turno.estado] as Pose
+
   return (
     <div className="contenedor angosto ticket">
       {alertaAbierta && turno.estado === 'llamado' && (
         <div ref={dialogoRef} className={`llamado-pantalla ${parpadeo ? 'parpadea' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="t-llamado" aria-describedby="t-box">
-          <p className="titulo" id="t-llamado">¡TE LLAMAN!</p>
-          <p style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0 }}>{demorado ? 'Último destino informado' : 'Andá a'}</p>
-          <p className="box" id="t-box" aria-live="assertive" aria-atomic="true">{turno.box}</p>
-          <p style={{ fontSize: '1.4rem', fontWeight: 700 }}>Turno {turno.numero}{turno.llamados > 1 ? ` · te llamaron ${turno.llamados} veces` : ''}</p>
+          <p className="titulo" id="t-llamado"><span className="visualmente-oculto">¡Te llaman!</span><Logotipo aviso /></p>
+          <Numerito pose="correr" texto={String(turno.numero)} />
+          <p className="anda">{demorado ? 'Último destino informado' : 'Andá a'}</p>
+          <p className="box" id="t-box" aria-live="assertive" aria-atomic="true" style={{ '--letras': letras } as CSSProperties}>{turno.box}</p>
+          <p className="turno-llamado">Turno {turno.numero}{turno.llamados > 1 ? ` · te llamaron ${turno.llamados} veces` : ''}</p>
           {estadoConexion}
           <button ref={botonVoy} className="boton grande" type="button" aria-disabled={confirmando} onClick={voy} aria-label={`Voy en camino a ${turno.box || 'el mostrador'}, turno ${turno.numero}`}>{confirmando ? 'Confirmando…' : 'Voy en camino'}</button>
           {errorConfirmacion && <p role="alert">{errorConfirmacion}</p>}
-          {!reducido && <p><button className="boton" type="button" style={{ minHeight: 52, fontSize: '1rem' }} onClick={() => setParpadeo((p) => !p)} aria-pressed={parpadeo}>
+          {!reducido && <p className="parpadeo"><button className="boton secundario" type="button" onClick={() => setParpadeo((p) => !p)} aria-pressed={parpadeo}>
             {parpadeo ? 'Dejar de parpadear' : 'Volver a parpadear'}
           </button></p>}
         </div>
       )}
 
-      <p className="lead" style={{ marginBottom: 0 }}>{turno.sede.nombre}</p>
+      <p className="sala">{turno.sede.nombre}</p>
       <h1 className="visualmente-oculto">Tu número es {turno.numero}</h1>
-      <p aria-hidden="true" style={{ margin: 0, fontWeight: 700 }}>Tu número</p>
-      <p className="numero" aria-hidden="true">{turno.numero}</p>
+      <p className="tu-numero" aria-hidden="true">Tu número</p>
+      <Numerito pose={pose} texto={String(turno.numero)} />
       <p className="estado-espera" role="status" aria-live="polite">{demorado && activo ? 'Último dato disponible. ' : ''}{demorado && turno.estado === 'llamado' ? `Te llamaron a ${turno.box}.` : textoEstado}</p>
 
       {turno.estado === 'llamado' && !alertaAbierta && (
@@ -375,7 +382,7 @@ export default function TurnoVivo({ token, inicial, clavePush }: { token: string
       )}
 
       {turno.estado === 'esperando' && (
-        <p><button className="boton peligro" type="button" onClick={cancelar}>Me voy: cancelar mi número</button></p>
+        <p><button className="boton peligro texto" type="button" onClick={cancelar}>Me voy: cancelar mi número</button></p>
       )}
       <p className="ayuda">Guardá este enlace: es tu número. Si cerrás la página, volvé a escanear el QR de la sala.</p>
     </div>

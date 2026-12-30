@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types \"test/*.test.ts\"",
     "demo:build": "node demo/build.mjs",
+    "marca": "node --experimental-strip-types scripts/generar-marca.ts",
     "bench": "node --experimental-strip-types bench/cli.ts",
     "bench:asr": "node --experimental-strip-types bench/asr/cli.ts",
     "bench:ci": "node --experimental-strip-types bench/cli.ts --ci"

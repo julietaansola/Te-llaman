@@ -67,8 +67,8 @@ test('los subtítulos están en la página, con contraste y sin almacenamiento',
   assert.match(bloque[0], /color:\s*#000/)
   const texto = css.match(/\.subtitulos\s*\{[^}]+\}/)
   assert.ok(texto)
-  assert.match(texto[0], /color:\s*#14202b/)
-  assert.match(texto[0], /background:\s*#fffdf8/)
+  assert.match(texto[0], /color:\s*#17130f/)
+  assert.match(texto[0], /background:\s*#ffffff/)
   for (const ruta of ['demo/src/subtitulos.ts', 'demo/src/toma-local.ts', 'demo/src/main.ts']) {
     const src = readFileSync(ruta, 'utf8')
     assert.equal(src.includes('localStorage'), false, ruta)

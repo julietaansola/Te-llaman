@@ -15,7 +15,7 @@ export function dibujar(canvas: HTMLCanvasElement, samples: ArrayLike<number>): 
     canvas.height = bh
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.fillStyle = '#14202b'
+  ctx.fillStyle = '#17130f'
   ctx.fillRect(0, 0, w, h)
   ctx.strokeStyle = '#ffd400'
   ctx.lineWidth = 2

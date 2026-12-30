@@ -10,6 +10,7 @@ import {
 import { indicePorTecla } from './teclas.ts'
 import { agregarSub, conEscala, conPausa, escalaDe, estadoSubInicial, sinLineas, type EstadoSub, type LineaSub } from './subtitulos.ts'
 import { pluginLocal, TomaLocal, vaciarPcm } from './toma-local.ts'
+import { numerito, svg, type Pose } from '../../lib/numerito.ts'
 
 const app = document.getElementById('app') as HTMLElement
 const anuncio = document.getElementById('anuncio') as HTMLElement
@@ -41,6 +42,11 @@ function $(id: string): HTMLElement {
   const n = document.getElementById(id)
   if (!n) throw new Error(`falta #${id}`)
   return n
+}
+
+/** Dibujo decorativo: el número y el estado siguen como texto. */
+function dibujarNumerito(id: string, pose: Pose, numero: string): void {
+  $(id).innerHTML = svg(numerito(pose, numero))
 }
 
 function vibrar(): void {
@@ -251,6 +257,7 @@ function abrirAlerta(resultado: Pick<ResultadoLlamado, 'destino' | 'ticket'>, pe
   $('alerta-destino').textContent = destinoGrande(resultado.destino, idioma)
   $('alerta-ticket').textContent = ticket === '—' ? '' : t('ticketLabel') + ' ' + ticket
   $('alerta-facil').textContent = perfil.nombre
+  dibujarNumerito('alerta-dibujo', 'correr', ticket)
   const dialogo = $('alerta')
   dialogo.classList.toggle('destello', !reducido)
   app.inert = true
@@ -555,6 +562,8 @@ function pintarTelefono(): void {
   $('tel-sala').textContent = t('roomName')
   $('tel-numero').textContent = turno ? String(turno.numero) : '—'
   $('tel-nombre').textContent = turno?.nombre ?? ''
+  const pose = turno?.estado === 'llamado' ? 'correr' : turno?.estado === 'confirmado' ? 'saludar' : 'leer'
+  dibujarNumerito('tel-dibujo', pose, turno ? String(turno.numero) : '')
   const estado = $('tel-estado')
   const facil = $('tel-facil')
   const boton = $('tel-vi')
